@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
+import { Logo } from "../ui/Logo";
 import { useEffect, useRef, useState } from "react";
-import { Zap } from "lucide-react";
 import { useSettingsStore } from "../../store/useSettingsStore";
 
 const MIN_DURATION_MS = 5000;
@@ -102,9 +102,9 @@ export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
           initial={reduceMotion ? false : { scale: 0.4, opacity: 0, rotate: -20 }}
           animate={{ scale: 1, opacity: 1, rotate: 0 }}
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-600 shadow-[0_0_40px_color-mix(in_srgb,var(--color-accent-600)_55%,transparent)]"
+          className="flex h-16 w-16 items-center justify-center drop-shadow-[0_12px_28px_rgba(10,71,184,0.45)]"
         >
-          <Zap size={28} className="text-white" fill="currentColor" />
+          <Logo size={64} />
         </motion.div>
 
         <div className="flex text-3xl font-semibold tracking-tight text-zinc-100">

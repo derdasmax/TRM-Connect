@@ -46,7 +46,7 @@ export default function App() {
     // never blocking startup and never surfacing anything beyond the
     // titlebar pill unless the user opens Settings > Updates themselves.
     if (!showSplash && useSettingsStore.getState().autoCheckForUpdates) {
-      void useUpdateStore.getState().check();
+      void useUpdateStore.getState().check({ silent: true });
     }
   }, [showSplash]);
 

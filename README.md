@@ -196,8 +196,10 @@ To ship a release:
 1. Bump the version in `package.json`, `src-tauri/Cargo.toml`, and
    `src-tauri/tauri.conf.json` (all three — they're independent and nothing
    cross-checks them).
-2. Push a `vX.Y.Z` tag matching that version (`git tag v0.2.1 && git push
-   origin v0.2.1`).
+2. Either push a `vX.Y.Z` tag matching that version (`git tag v0.2.1 && git
+   push origin v0.2.1`), **or** on GitHub open Actions → "Build Windows
+   installer" → "Run workflow", tick *Publish a GitHub Release* and run it —
+   the tag `vX.Y.Z` is then created from the version in `tauri.conf.json`.
 3. `.github/workflows/build-windows.yml`'s `release` job builds, signs (using
    the secrets above), and publishes a **non-draft** GitHub Release with the
    NSIS/MSI installers plus `latest.json` attached — a draft release never

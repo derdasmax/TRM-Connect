@@ -1,27 +1,31 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, motion } from "framer-motion";
-import { Copy, Download, Minus, Square, X, Zap } from "lucide-react";
+import { Copy, Download, Minus, Square, X } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
 import { isTauri } from "../../lib/api";
 import { useUiStore } from "../../store/useUiStore";
 import { useUpdateStore } from "../../store/useUpdateStore";
 import { TabBar } from "./TabBar";
+import { Logo } from "../ui/Logo";
 
 const appWindow = isTauri() ? getCurrentWindow() : null;
 
+/** Anything the user clicks on purpose - never starts a window drag. */
+const INTERACTIVE = "button, a, input, select, textarea, [role='button'], [data-no-drag]";
+
 /**
- * `data-tauri-drag-region` alone is unreliable on Windows/WebView2 - with
- * `decorations: false` + `transparent: true` it sometimes never receives
- * the mousedown Tauri's own injected listener needs, so dragging (and the
- * implicit double-click-to-maximize) silently does nothing. Driving it
- * explicitly through the window API is the robust fix; the data attribute
- * stays too as a harmless no-op fallback where the native path does work.
+ * Window dragging for the custom titlebar. Bound once on the whole bar:
+ * every mousedown that doesn't land on (or inside) an interactive element
+ * moves the window - empty titlebar space, the gap around the tabs, the
+ * blank part of the tab strip. The previous version only reacted when
+ * `target === currentTarget`, but the tab strip filled its wrapper
+ * completely, so that check never passed and the window couldn't be moved.
+ * Double-click on the same free space maximizes/restores, like Windows.
  */
-function startDrag(e: MouseEvent) {
-  // Only when the mousedown lands on the drag-region element itself, not a
-  // button/tab inside it that bubbled up - otherwise clicking a tab would
-  // also kick off a window drag.
-  if (e.button !== 0 || !appWindow || e.target !== e.currentTarget) return;
+function onTitleBarMouseDown(e: MouseEvent) {
+  if (e.button !== 0 || !appWindow) return;
+  if ((e.target as Element).closest(INTERACTIVE)) return;
+  e.preventDefault();
   if (e.detail === 2) void appWindow.toggleMaximize();
   else void appWindow.startDragging();
 }
@@ -48,14 +52,15 @@ export function TitleBar() {
   }, []);
 
   return (
-    <div data-tauri-drag-region onMouseDown={startDrag} className="flex h-9 shrink-0 items-center gap-1 pl-2">
-      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-accent-600">
-        <Zap size={12} className="text-white" fill="currentColor" />
-      </div>
+    <div onMouseDown={onTitleBarMouseDown} className="flex h-9 shrink-0 select-none items-center gap-1 pl-2">
+      <Logo size={18} className="mx-1 shrink-0" />
 
-      <div data-tauri-drag-region onMouseDown={startDrag} className="min-w-0 flex-1">
+      <div className="min-w-0 shrink">
         <TabBar />
       </div>
+
+      {/* Guaranteed free space to grab, however many tabs are open. */}
+      <div className="h-full min-w-16 flex-1" aria-hidden />
 
       <AnimatePresence>
         {(updateStatus === "available" || updateStatus === "downloading" || updateStatus === "ready") && (

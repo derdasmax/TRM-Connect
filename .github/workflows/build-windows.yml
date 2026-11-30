@@ -2,11 +2,17 @@ name: Build Windows installer
 
 on:
   push:
-    branches: [main]
+    # The repo's default branch isn't called "main", so the old
+    # `branches: [main]` filter meant pushes never built anything.
+    branches: [main, "claude/trm-connect-windows-app-h82wpm"]
     tags: ["v*"]
   pull_request:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a GitHub Release (version from src-tauri/tauri.conf.json) so installed apps can update"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -64,7 +70,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release
     needs: build
     runs-on: windows-latest
     permissions:
@@ -96,11 +102,17 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "TRM-Connect ${{ github.ref_name }}"
+          # __VERSION__ is filled in by tauri-action from tauri.conf.json, so a
+          # manual "Run workflow" with publish_release creates tag vX.Y.Z too.
+          tagName: v__VERSION__
+          releaseName: "TRM-Connect v__VERSION__"
+          releaseBody: "See the commit history for what changed. Installed copies of TRM-Connect pick this up under Settings > Updates."
           # Must be a published (non-draft) release for the updater's
           # `/releases/latest/download/latest.json` endpoint to see it -
           # GitHub's "latest release" never resolves to a draft.
           releaseDraft: false
           prerelease: false
+          # latest.json should point at the NSIS installer - that's what the
+          # updater's `installMode: passive` drives on Windows.
+          updaterJsonPreferNsis: true
           args: --verbose

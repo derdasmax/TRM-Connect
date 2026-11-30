@@ -11,8 +11,8 @@ export function TabBar() {
   const { tabs, activeTabId, addTab, closeTab, setActiveTab } = useTabsStore();
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1 px-1">
-      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+    <div className="flex h-9 min-w-0 items-center gap-1 px-1">
+      <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
         <AnimatePresence initial={false}>
           {tabs.map((tab) => {
             const active = tab.id === activeTabId;

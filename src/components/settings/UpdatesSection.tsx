@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, Loader2, RefreshCw, RotateCw, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Download, Info, Loader2, RefreshCw, RotateCw, TriangleAlert } from "lucide-react";
 import { Button } from "../ui/Button";
 import { ToggleSwitch } from "../ui/Field";
 import { useSettingsStore } from "../../store/useSettingsStore";
@@ -11,7 +11,7 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 
 export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
   const { autoCheckForUpdates, setAutoCheckForUpdates } = useSettingsStore();
-  const { status, version, releaseNotes, downloadProgress, errorMessage, check, downloadAndInstall, relaunch } =
+  const { status, version, releaseNotes, downloadProgress, errorMessage, errorDetail, check, downloadAndInstall, relaunch } =
     useUpdateStore();
 
   return (
@@ -28,6 +28,7 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
             {status === "available" && `Version ${version} is available.`}
             {status === "downloading" && `Downloading version ${version}…`}
             {status === "ready" && "Update downloaded - restart to finish installing."}
+            {status === "no-release" && (errorMessage ?? "No release has been published yet.")}
             {status === "error" && (errorMessage ?? "Couldn't check for updates.")}
           </div>
         </div>
@@ -36,11 +37,20 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
             <Loader2 size={18} className="animate-spin text-accent-400" />
           ) : status === "up-to-date" ? (
             <CheckCircle2 size={18} className="text-emerald-400" />
+          ) : status === "no-release" ? (
+            <Info size={18} className="text-zinc-400" />
           ) : status === "error" ? (
             <TriangleAlert size={18} className="text-red-400" />
           ) : null}
         </div>
       </div>
+
+      {status === "error" && errorDetail && (
+        <details className="rounded-lg border border-surface-border bg-surface-1 px-4 py-2 text-[12px] text-zinc-400">
+          <summary className="cursor-pointer select-none text-zinc-300">Details</summary>
+          <pre className="mt-2 whitespace-pre-wrap break-all font-mono text-[11px] select-text">{errorDetail}</pre>
+        </details>
+      )}
 
       {!isTauri() && (
         <p className="text-[12px] text-zinc-500">Updates can only be checked from the installed desktop app.</p>

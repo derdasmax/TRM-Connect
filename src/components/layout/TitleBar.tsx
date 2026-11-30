@@ -1,13 +1,30 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, motion } from "framer-motion";
 import { Copy, Download, Minus, Square, X, Zap } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { isTauri } from "../../lib/api";
 import { useUiStore } from "../../store/useUiStore";
 import { useUpdateStore } from "../../store/useUpdateStore";
 import { TabBar } from "./TabBar";
 
 const appWindow = isTauri() ? getCurrentWindow() : null;
+
+/**
+ * `data-tauri-drag-region` alone is unreliable on Windows/WebView2 - with
+ * `decorations: false` + `transparent: true` it sometimes never receives
+ * the mousedown Tauri's own injected listener needs, so dragging (and the
+ * implicit double-click-to-maximize) silently does nothing. Driving it
+ * explicitly through the window API is the robust fix; the data attribute
+ * stays too as a harmless no-op fallback where the native path does work.
+ */
+function startDrag(e: MouseEvent) {
+  // Only when the mousedown lands on the drag-region element itself, not a
+  // button/tab inside it that bubbled up - otherwise clicking a tab would
+  // also kick off a window drag.
+  if (e.button !== 0 || !appWindow || e.target !== e.currentTarget) return;
+  if (e.detail === 2) void appWindow.toggleMaximize();
+  else void appWindow.startDragging();
+}
 
 /**
  * Replaces the native Windows titlebar (`decorations: false` in
@@ -31,12 +48,12 @@ export function TitleBar() {
   }, []);
 
   return (
-    <div data-tauri-drag-region className="flex h-9 shrink-0 items-center gap-1 pl-2">
+    <div data-tauri-drag-region onMouseDown={startDrag} className="flex h-9 shrink-0 items-center gap-1 pl-2">
       <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-accent-600">
         <Zap size={12} className="text-white" fill="currentColor" />
       </div>
 
-      <div data-tauri-drag-region className="min-w-0 flex-1">
+      <div data-tauri-drag-region onMouseDown={startDrag} className="min-w-0 flex-1">
         <TabBar />
       </div>
 

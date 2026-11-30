@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Plus, Server, Trash2, Pencil, Plug, RefreshCw } from "lucide-react";
 import { Modal } from "../ui/Modal";
 import { Button, IconButton } from "../ui/Button";
+import { Logo } from "../ui/Logo";
 import { SiteForm } from "./SiteForm";
 import { useSitesStore } from "../../store/useSitesStore";
 import { newSiteProfile, type SiteProfile } from "../../lib/types";
@@ -25,7 +26,7 @@ function LatencyDot({ result }: { result: PingResult | undefined }) {
   if (result === undefined || result === "checking") {
     return (
       <motion.span
-        className="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-500"
+        className="h-1.5 w-1.5 shrink-0 rounded-pill bg-zinc-500"
         animate={{ opacity: [0.3, 1, 0.3] }}
         transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
         title="Checking..."
@@ -33,12 +34,12 @@ function LatencyDot({ result }: { result: PingResult | undefined }) {
     );
   }
   if (result === "error") {
-    return <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" title="Unreachable" />;
+    return <span className="h-1.5 w-1.5 shrink-0 rounded-pill bg-red-500" title="Unreachable" />;
   }
   const cls = result < 150 ? "bg-emerald-500" : result < 500 ? "bg-amber-500" : "bg-red-500";
   return (
     <motion.span
-      className={cn("h-1.5 w-1.5 shrink-0 rounded-full", cls)}
+      className={cn("h-1.5 w-1.5 shrink-0 rounded-pill", cls)}
       initial={{ scale: 0.5 }}
       animate={{ scale: 1 }}
       transition={{ type: "spring", stiffness: 500, damping: 25 }}
@@ -86,7 +87,7 @@ export function SiteManagerModal({ open, onClose, onConnect }: SiteManagerModalP
 
   if (editing) {
     return (
-      <Modal open={open} onClose={() => setEditing(null)} title={editing.name ? "Edit site" : "New site"} width={440}>
+      <Modal open={open} onClose={() => setEditing(null)} title={editing.name ? "Edit site" : "New site"} width={460}>
         <SiteForm
           initial={editing}
           onCancel={() => setEditing(null)}
@@ -106,16 +107,19 @@ export function SiteManagerModal({ open, onClose, onConnect }: SiteManagerModalP
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Site Manager" width={560}>
+    <Modal open={open} onClose={onClose} title="Site Manager" width={580}>
       <div className="flex h-[380px] gap-3">
-        <div className="flex w-56 flex-col overflow-y-auto rounded border border-surface-border bg-surface-2/50">
+        <div className="flex w-60 flex-col gap-0.5 overflow-y-auto rounded-card bg-surface-2/40 p-1.5">
           {sites.length === 0 && (
-            <div className="p-3 text-center text-xs text-zinc-500">No saved sites yet</div>
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-6 text-center">
+              <Logo size={40} />
+              <p className="text-[13px] text-zinc-500">No saved servers yet</p>
+            </div>
           )}
           {grouped.map(([folder, items]) => (
             <div key={folder}>
               {folder && (
-                <div className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
                   {folder}
                 </div>
               )}
@@ -125,14 +129,16 @@ export function SiteManagerModal({ open, onClose, onConnect }: SiteManagerModalP
                   onClick={() => setSelectedId(s.id)}
                   onDoubleClick={() => onConnect(s)}
                   className={cn(
-                    "flex w-full items-center gap-2 px-2 py-1.5 text-left text-[13px]",
-                    selectedId === s.id ? "bg-accent-600/25 text-zinc-100" : "text-zinc-300 hover:bg-surface-3",
+                    "flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left transition-colors duration-150 ease-out",
+                    selectedId === s.id ? "bg-accent-600/20 text-zinc-100" : "text-zinc-300 hover:bg-surface-3",
                   )}
                 >
-                  <Server size={13} className="shrink-0 text-zinc-500" />
-                  <span className="truncate">{s.name}</span>
+                  <Server size={14} className="shrink-0 text-zinc-500" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px]">{s.name}</span>
+                    <span className="block truncate text-[11px] text-zinc-500">{s.host}</span>
+                  </span>
                   <LatencyDot result={pings[s.id]} />
-                  <span className="ml-auto shrink-0 text-[10px] uppercase text-zinc-600">{s.protocol}</span>
                 </button>
               ))}
             </div>
@@ -141,31 +147,32 @@ export function SiteManagerModal({ open, onClose, onConnect }: SiteManagerModalP
 
         <div className="flex flex-1 flex-col">
           <div className="mb-2 flex gap-1">
-            <IconButton title="New site" onClick={() => setEditing(newSiteProfile())}>
+            <IconButton title="Add server" onClick={() => setEditing(newSiteProfile())}>
               <Plus size={15} />
             </IconButton>
-            <IconButton title="Edit" disabled={!selected} onClick={() => selected && setEditing(selected)}>
-              <Pencil size={15} />
-            </IconButton>
-            <IconButton
-              title="Delete"
-              disabled={!selected}
-              onClick={async () => {
-                if (selected) {
-                  await remove(selected.id);
-                  setSelectedId(null);
-                }
-              }}
-            >
-              <Trash2 size={15} />
-            </IconButton>
+            {selected && (
+              <>
+                <IconButton title="Edit" onClick={() => setEditing(selected)}>
+                  <Pencil size={15} />
+                </IconButton>
+                <IconButton
+                  title="Delete"
+                  onClick={async () => {
+                    await remove(selected.id);
+                    setSelectedId(null);
+                  }}
+                >
+                  <Trash2 size={15} />
+                </IconButton>
+              </>
+            )}
             <IconButton title="Re-check latency" onClick={() => runHealthChecks(sites)} className="ml-auto">
               <RefreshCw size={14} />
             </IconButton>
           </div>
 
           {selected ? (
-            <div className="flex flex-1 flex-col justify-between rounded border border-surface-border bg-surface-2/40 p-3">
+            <div className="flex flex-1 flex-col justify-between rounded-card bg-surface-2/40 p-4">
               <div className="space-y-1.5 text-[13px]">
                 <div className="text-sm font-medium text-zinc-100">{selected.name}</div>
                 <div className="text-zinc-400">
@@ -187,8 +194,16 @@ export function SiteManagerModal({ open, onClose, onConnect }: SiteManagerModalP
               </Button>
             </div>
           ) : (
-            <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
-              Select a site, or create a new one
+            <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-card bg-surface-2/40 px-6 py-6 text-center">
+              <Logo size={48} />
+              <p className="text-sm text-zinc-500">
+                {sites.length === 0 ? "No saved servers yet" : "Select a server, or add a new one"}
+              </p>
+              {sites.length === 0 && (
+                <Button variant="primary" onClick={() => setEditing(newSiteProfile())}>
+                  <Plus size={14} /> Add server
+                </Button>
+              )}
             </div>
           )}
         </div>

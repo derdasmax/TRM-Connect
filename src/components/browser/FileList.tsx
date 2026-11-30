@@ -275,7 +275,7 @@ export function FileList({
       {pane.loading && pane.entries.length === 0 && (
         <div className="space-y-1 p-2">
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="h-[26px] animate-pulse rounded bg-surface-2/60" style={{ opacity: 1 - i * 0.06 }} />
+            <div key={i} className="h-[26px] animate-pulse rounded-control bg-surface-2/60" style={{ opacity: 1 - i * 0.06 }} />
           ))}
         </div>
       )}
@@ -306,7 +306,7 @@ export function FileList({
               role="option"
               aria-selected={selected}
               className={cn(
-                "group flex select-none items-center gap-2 rounded px-2 text-[13px] text-zinc-300",
+                "group flex select-none items-center gap-2 rounded-control px-2 text-[13px] text-zinc-300",
                 selected ? "bg-accent-600/25 text-zinc-100" : "hover:bg-surface-2",
               )}
               onClick={(e) => {
@@ -340,7 +340,7 @@ export function FileList({
 
         {marqueeRect && movedRef.current && (
           <div
-            className="pointer-events-none absolute z-10 rounded-[3px] border border-accent-400 bg-accent-500/15 shadow-[0_0_0_1px_rgba(139,92,246,0.15)] transition-[opacity] duration-75"
+            className="pointer-events-none absolute z-10 __CHECKBOX_RADIUS__ border border-accent-400 bg-accent-500/15 shadow-[0_0_0_1px_rgba(139,92,246,0.15)] transition-[opacity] duration-75"
             style={{
               top: marqueeRect.top,
               left: marqueeRect.left,
@@ -352,7 +352,7 @@ export function FileList({
       </div>
 
       {marqueeRect && movedRef.current && pane.selection.size > 0 && (
-        <div className="pointer-events-none absolute bottom-2 left-1/2 z-20 w-fit -translate-x-1/2 rounded-full border border-surface-border bg-surface-2/95 px-3 py-1 text-[11px] font-medium text-zinc-200 shadow-lg backdrop-blur">
+        <div className="pointer-events-none absolute bottom-2 left-1/2 z-20 w-fit -translate-x-1/2 rounded-pill border border-surface-border bg-surface-2/95 px-3 py-1 text-[11px] font-medium text-zinc-200 shadow-lg backdrop-blur">
           {pane.selection.size} ausgewählt · {formatBytes(selectionSize)}
         </div>
       )}

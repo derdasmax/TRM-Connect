@@ -30,7 +30,7 @@ interface InfoBarProps {
 export function InfoBar({ variant, icon, children, actions, onDismiss }: InfoBarProps) {
   const { wrap, icon: iconCls, Icon } = VARIANTS[variant];
   return (
-    <div className={cn("mx-3 mt-2 flex items-start gap-2.5 rounded border border-l-[3px] px-3 py-2 text-[13px]", wrap)}>
+    <div className={cn("mx-3 mt-2 flex items-start gap-2.5 rounded-card border border-l-[3px] px-3 py-2 text-[13px]", wrap)}>
       <span className={cn("mt-0.5 shrink-0", iconCls)}>{icon ?? <Icon size={15} />}</span>
       <div className="min-w-0 flex-1 py-0.5">{children}</div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

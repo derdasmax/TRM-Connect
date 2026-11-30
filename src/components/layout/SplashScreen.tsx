@@ -77,19 +77,19 @@ export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
       {!reduceMotion && (
         <>
           <motion.div
-            className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-accent-600/30"
+            className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-pill bg-accent-600/30"
             style={{ filter: "blur(110px)" }}
             animate={{ x: [0, 40, 0], y: [0, 30, 0], scale: [1, 1.12, 1] }}
             transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
           />
           <motion.div
-            className="pointer-events-none absolute -bottom-40 -right-32 h-[480px] w-[480px] rounded-full bg-sky-500/20"
+            className="pointer-events-none absolute -bottom-40 -right-32 h-[480px] w-[480px] rounded-pill bg-sky-500/20"
             style={{ filter: "blur(120px)" }}
             animate={{ x: [0, -30, 0], y: [0, -20, 0], scale: [1, 1.15, 1] }}
             transition={{ duration: 11, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
           />
           <motion.div
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-500/10"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-pill bg-accent-500/10"
             style={{ filter: "blur(90px)" }}
             animate={{ scale: [1, 1.2, 1], opacity: [0.5, 0.8, 0.5] }}
             transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
@@ -125,10 +125,10 @@ export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.4, delay: reduceMotion ? 0 : 0.7 }}
-          className="relative h-1 w-48 overflow-hidden rounded-full bg-surface-2"
+          className="relative h-1 w-48 overflow-hidden rounded-pill bg-surface-2"
         >
           <motion.div
-            className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-accent-500 to-accent-300"
+            className="absolute inset-y-0 left-0 rounded-pill bg-gradient-to-r from-accent-500 to-accent-300"
             style={{ width: `${elapsedRatio * 100}%` }}
           />
           {!reduceMotion && (

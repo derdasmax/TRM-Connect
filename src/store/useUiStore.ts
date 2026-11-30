@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { SiteProfile } from "../lib/types";
+import type { QuickAccessPin, SiteProfile } from "../lib/types";
 
 /** The actions the Command Palette (or anything else global) can perform
  *  "on the current tab" - registered by whichever ConnectionWorkspace is
@@ -15,12 +15,26 @@ export interface ActiveWorkspaceActions {
   canUndo: boolean;
   canRedo: boolean;
   connected: boolean;
+  /** Lets a Quick Access bar rendered outside any tab (the titlebar
+   *  position) act on whichever tab is currently active, the same way the
+   *  Command Palette does above. */
+  localPath: string;
+  remotePath: string | null;
+  connectedSiteId: string | null;
+  onActivateLocal: (path: string) => void;
+  onActivateRemote: (siteId: string, path: string) => void;
+  onActivateThisPc: () => void;
+  onActivateShell: (kind: "recycle-bin" | "network") => void;
+  onPinCurrentLocal: () => void;
+  onPinCurrentRemote: (() => void) | undefined;
+  onAddFolder: () => void;
+  onRelink: (pin: QuickAccessPin) => void;
 }
 
 /** Transient, non-persisted global UI state - things like "is a modal open"
  *  that any tab's toolbar can trigger but that only ever has one instance
  *  app-wide (so it lives outside any per-tab component). */
-export type SettingsSection = "appearance" | "transfers" | "updates" | "storage" | "about";
+export type SettingsSection = "appearance" | "transfers" | "quickAccess" | "updates" | "storage" | "about";
 
 interface UiState {
   settingsModalOpen: boolean;

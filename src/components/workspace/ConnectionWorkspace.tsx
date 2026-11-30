@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { Loader2, Plug, RotateCcw, Server, ShieldCheck } from "lucide-react";
+import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
+import { openPath } from "@tauri-apps/plugin-opener";
+import { ChevronLeft, ChevronRight, Loader2, Plug, RotateCcw, Server, ShieldCheck } from "lucide-react";
 import { TopBar } from "../layout/TopBar";
 import { Pane } from "../browser/Pane";
 import { DragGhost, type DragGhostInfo } from "../browser/DragGhost";
+import { QuickAccessBar } from "../quickaccess/QuickAccessBar";
 import { ConflictDialog } from "../transfers/ConflictDialog";
 import { SyncDirectoriesDialog } from "../sync/SyncDirectoriesDialog";
 import { CloudSyncDialog } from "../sync/CloudSyncDialog";
 import { SiteManagerModal } from "../sitemanager/SiteManagerModal";
 import { QuickConnectModal } from "../sitemanager/QuickConnectModal";
 import { ErrorNotice } from "../common/ErrorNotice";
-import { Button } from "../ui/Button";
+import { Button, IconButton } from "../ui/Button";
 import { InfoBar } from "../ui/InfoBar";
 import { usePane } from "../../hooks/usePane";
 import { joinPath } from "../../lib/format";
@@ -25,7 +28,8 @@ import { useToastStore } from "../../store/useToastStore";
 import { useTabsStore } from "../../store/useTabsStore";
 import { useUiStore } from "../../store/useUiStore";
 import { createUndoStore } from "../../store/useUndoStore";
-import type { ConnectionInfo, SiteProfile } from "../../lib/types";
+import { newPinId } from "../../lib/types";
+import type { ConnectionInfo, DriveInfo, QuickAccessPin, SiteProfile } from "../../lib/types";
 
 function basename(path: string): string {
   return path.split(/[/\\]/).filter(Boolean).pop() ?? path;
@@ -86,6 +90,14 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
   const sites = useSitesStore((s) => s.sites);
   const { setTabTitle, setTabStatus } = useTabsStore();
   const currentSiteName = activeSiteId ? sites.find((s) => s.id === activeSiteId)?.name ?? null : null;
+
+  const quickAccessVisible = useSettingsStore((s) => s.quickAccessVisible);
+  const quickAccessPosition = useSettingsStore((s) => s.quickAccessPosition);
+  const quickAccessShowLabels = useSettingsStore((s) => s.quickAccessShowLabels);
+  const quickAccessSidebarWidth = useSettingsStore((s) => s.quickAccessSidebarWidth);
+  const quickAccessSidebarCollapsed = useSettingsStore((s) => s.quickAccessSidebarCollapsed);
+  const [showDrives, setShowDrives] = useState(false);
+  const [drives, setDrives] = useState<DriveInfo[]>([]);
 
   useEffect(() => {
     void api.localHomeDir().then(setHomeDir);
@@ -272,12 +284,25 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
       canUndo,
       canRedo,
       connected: !!connection,
+      localPath: localPane.path,
+      remotePath: connection ? remotePane.path : null,
+      connectedSiteId: activeSiteId,
+      onActivateLocal: activateLocalPath,
+      onActivateRemote: (siteId, path) => {
+        if (connection && activeSiteId === siteId) remotePane.navigate(path);
+      },
+      onActivateThisPc: openDrivesView,
+      onActivateShell: (kind) => void activateShell(kind),
+      onPinCurrentLocal: pinCurrentLocal,
+      onPinCurrentRemote: connection && activeSiteId ? pinCurrentRemote : undefined,
+      onAddFolder: () => void addFolderPin(),
+      onRelink: (pin) => void relinkPin(pin),
     });
     return () => {
       if (useUiStore.getState().activeWorkspaceActions) useUiStore.getState().setActiveWorkspaceActions(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, connection, canUndo, canRedo]);
+  }, [active, connection, canUndo, canRedo, localPane.path, remotePane.path, activeSiteId]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -435,6 +460,132 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
     setHostKeyNotice(null);
   }
 
+  function pinCurrentLocal() {
+    useSettingsStore
+      .getState()
+      .addQuickAccessPin({
+        id: newPinId(),
+        type: "folder",
+        path: localPane.path,
+        name: basename(localPane.path),
+        iconKey: "folder",
+        color: "#FCD34D",
+      });
+  }
+
+  function pinCurrentRemote() {
+    if (!connection || !activeSiteId) return;
+    useSettingsStore.getState().addQuickAccessPin({
+      id: newPinId(),
+      type: "remote",
+      path: remotePane.path,
+      siteId: activeSiteId,
+      name: basename(remotePane.path),
+      iconKey: "remote",
+    });
+  }
+
+  async function addFolderPin() {
+    if (!isTauri()) return;
+    const dir = await openFolderDialog({ directory: true });
+    if (typeof dir === "string") {
+      useSettingsStore.getState().addQuickAccessPin({
+        id: newPinId(),
+        type: "folder",
+        path: dir,
+        name: basename(dir),
+        iconKey: "folder",
+        color: "#FCD34D",
+      });
+    }
+  }
+
+  async function relinkPin(pin: QuickAccessPin) {
+    if (!isTauri()) return;
+    const dir = await openFolderDialog({ directory: true });
+    if (typeof dir === "string") {
+      // A "known" pin (Desktop, Downloads, …) resolves through its fixed
+      // OS-folder key, not an arbitrary path - relinking it to a folder the
+      // user picked by hand only makes sense as a plain folder pin from
+      // here on, otherwise the new path could never resolve.
+      useSettingsStore.getState().updateQuickAccessPin(pin.id, {
+        type: pin.type === "known" ? "folder" : pin.type,
+        path: dir,
+        name: basename(dir),
+        color: pin.type === "known" ? "#FCD34D" : pin.color,
+      });
+    }
+  }
+
+  function activateLocalPath(path: string) {
+    setShowDrives(false);
+    localPane.navigate(path);
+  }
+
+  function openDrivesView() {
+    setShowDrives(true);
+    void api.listDrives().then(setDrives);
+  }
+
+  async function activateShell(kind: "recycle-bin" | "network") {
+    if (!isTauri()) return;
+    await openPath(kind === "recycle-bin" ? "shell:RecycleBinFolder" : "shell:NetworkPlacesFolder").catch(() => {});
+  }
+
+  function pinFolderEntryLocal(path: string, name: string) {
+    useSettingsStore.getState().addQuickAccessPin({
+      id: newPinId(),
+      type: "folder",
+      path,
+      name,
+      iconKey: "folder",
+      color: "#FCD34D",
+    });
+  }
+
+  function pinFolderEntryRemote(path: string, name: string) {
+    if (!connection || !activeSiteId) return;
+    useSettingsStore.getState().addQuickAccessPin({
+      id: newPinId(),
+      type: "remote",
+      path,
+      siteId: activeSiteId,
+      name,
+      iconKey: "remote",
+    });
+  }
+
+  function startSidebarResize(e: React.MouseEvent) {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = useSettingsStore.getState().quickAccessSidebarWidth;
+    function onMove(ev: MouseEvent) {
+      useSettingsStore.getState().setQuickAccessSidebarWidth(startWidth + (ev.clientX - startX));
+    }
+    function onUp() {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    }
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }
+
+  const quickAccessProps = {
+    localPath: localPane.path,
+    remotePath: connection ? remotePane.path : null,
+    connectedSiteId: activeSiteId,
+    onActivateLocal: activateLocalPath,
+    onActivateRemote: (siteId: string, path: string) => {
+      if (connection && activeSiteId === siteId) remotePane.navigate(path);
+    },
+    onActivateThisPc: openDrivesView,
+    onActivateShell: (kind: "recycle-bin" | "network") => void activateShell(kind),
+    onPinCurrentLocal: pinCurrentLocal,
+    onPinCurrentRemote: connection && activeSiteId ? pinCurrentRemote : undefined,
+    onAddFolder: () => void addFolderPin(),
+    onRelink: (pin: QuickAccessPin) => void relinkPin(pin),
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
@@ -453,6 +604,15 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
         onSyncDirectories={() => setSyncDialogOpen(true)}
         onCloudSync={() => setCloudSyncOpen(true)}
       />
+
+      {quickAccessVisible && quickAccessPosition === "top" && (
+        <QuickAccessBar
+          orientation="horizontal"
+          variant={quickAccessShowLabels ? "full" : "icons"}
+          {...quickAccessProps}
+          className="fluent-card rounded-card mx-2 mt-2 flex h-10 items-center px-2"
+        />
+      )}
 
       {connectError && (
         <InfoBar variant="error" onDismiss={() => setConnectError(null)}>
@@ -517,12 +677,54 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
         </InfoBar>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-2 p-2">
+      <div className="flex min-h-0 flex-1">
+        {quickAccessVisible && quickAccessPosition === "sidebar" && (
+          <>
+            <div
+              className="flex shrink-0 flex-col gap-0.5 overflow-hidden py-2 pl-2 pr-1"
+              style={{ width: quickAccessSidebarCollapsed ? 44 : quickAccessSidebarWidth }}
+            >
+              <div className="mb-1 flex items-center justify-between px-1">
+                {!quickAccessSidebarCollapsed && (
+                  <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                    Quick access
+                  </span>
+                )}
+                <IconButton
+                  title={quickAccessSidebarCollapsed ? "Expand Quick access" : "Collapse Quick access"}
+                  onClick={() => useSettingsStore.getState().setQuickAccessSidebarCollapsed(!quickAccessSidebarCollapsed)}
+                  className="shrink-0"
+                >
+                  {quickAccessSidebarCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+                </IconButton>
+              </div>
+              <QuickAccessBar
+                orientation="vertical"
+                variant={quickAccessSidebarCollapsed ? "icons" : "full"}
+                {...quickAccessProps}
+                className="flex-1"
+              />
+            </div>
+            <div
+              onMouseDown={startSidebarResize}
+              className="w-1 shrink-0 cursor-col-resize rounded-pill hover:bg-accent-600/30"
+            />
+          </>
+        )}
+        <div className="flex min-h-0 flex-1 gap-2 p-2">
         <Pane
           title="Local"
           pane={localPane}
           transferLabel="Upload to remote"
           transferDisabled={!connection}
+          quickAccess={
+            quickAccessVisible && quickAccessPosition === "pane" ? (
+              <QuickAccessBar orientation="horizontal" variant="icons" {...quickAccessProps} className="px-1" />
+            ) : undefined
+          }
+          drivesView={showDrives ? drives : null}
+          onSelectDrive={activateLocalPath}
+          onPinFolder={(entry) => pinFolderEntryLocal(entry.path, entry.name)}
           onTransferSelection={() => {
             if (!connection) return;
             const targets = localPane.entries
@@ -541,12 +743,13 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
             });
           }}
         />
-        <div ref={remotePaneRef} className="flex min-w-0 flex-1 overflow-hidden rounded-lg">
+        <div ref={remotePaneRef} className="flex min-w-0 flex-1 overflow-hidden rounded-card">
           {connection ? (
             <Pane
               title="Remote"
               pane={remotePane}
               transferLabel="Download to local"
+              onPinFolder={(entry) => pinFolderEntryRemote(entry.path, entry.name)}
               onTransferSelection={() => {
                 const targets = remotePane.entries
                   .filter((e) => remotePane.selection.has(e.path) && !e.is_dir)
@@ -566,12 +769,12 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
               dropHighlight={dragOverRemote}
             />
           ) : reconnecting ? (
-            <div className="fluent-card flex flex-1 flex-col items-center justify-center gap-3 text-zinc-500">
+            <div className="fluent-card rounded-card flex flex-1 flex-col items-center justify-center gap-3 text-zinc-500">
               <Loader2 size={28} className="animate-spin text-amber-400" />
               <p className="text-sm">Reconnecting to {currentSiteName ?? "server"}…</p>
             </div>
           ) : (
-            <div className="fluent-card flex flex-1 flex-col items-center justify-center gap-3 text-zinc-500">
+            <div className="fluent-card rounded-card flex flex-1 flex-col items-center justify-center gap-3 text-zinc-500">
               <p className="text-sm">Not connected</p>
               <div className="flex gap-2">
                 <Button variant="primary" onClick={() => setQuickConnectOpen(true)}>
@@ -583,6 +786,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
               </div>
             </div>
           )}
+        </div>
         </div>
       </div>
 

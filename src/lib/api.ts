@@ -1,5 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { CloudSyncPullResult, ConnectionInfo, DirEntry, SiteProfile, SyncDiffResult, TransferTask } from "./types";
+import type {
+  CloudSyncPullResult,
+  ConnectionInfo,
+  DirEntry,
+  DriveInfo,
+  KnownFolders,
+  SiteProfile,
+  SyncDiffResult,
+  TransferTask,
+} from "./types";
 
 // Thin, typed wrappers around the Tauri commands in src-tauri/src/commands.
 // Every function name matches its #[tauri::command] counterpart 1:1.
@@ -23,6 +32,11 @@ export const api = {
    *  restarts the app; the returned promise only resolves on failure, since
    *  a successful call ends with the process restarting. */
   setPortableMode: (enabled: boolean) => invoke<void>("set_portable_mode", { enabled }),
+
+  // -- Quick access ----------------------------------------------------
+  knownFolders: () => invoke<KnownFolders>("known_folders"),
+  /** Windows-only; resolves to an empty list on every other platform. */
+  listDrives: () => invoke<DriveInfo[]>("list_drives"),
 
   // -- Remote browsing ---------------------------------------------------
   listRemoteDir: (connectionId: string, path: string) =>

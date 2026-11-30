@@ -40,7 +40,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
       {items && (
         <motion.div
           ref={ref}
-          className="glass-flyout fixed z-50 min-w-[170px] overflow-hidden py-1"
+          className="glass-flyout rounded-dialog fixed z-50 min-w-[170px] overflow-hidden p-1"
           style={{ left: x, top: y }}
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -59,7 +59,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
                     onClose();
                   }}
                   className={cn(
-                    "group flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                    "group flex w-full items-center gap-2 rounded-[8px] px-3 py-1.5 text-left text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40",
                     item.danger ? "text-red-400 hover:bg-red-500/10" : "text-zinc-200 hover:bg-surface-3",
                   )}
                 >

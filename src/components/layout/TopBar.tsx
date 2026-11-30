@@ -71,7 +71,7 @@ export function TopBar({
           : "Not connected";
 
   return (
-    <div className="fluent-card mx-2 mt-2 flex h-11 shrink-0 items-center gap-1.5 px-2">
+    <div className="fluent-card rounded-card mx-2 mt-2 flex h-11 shrink-0 items-center gap-1.5 px-2">
       <Button variant="ghost" onClick={onOpenSiteManager}>
         <Server size={14} /> Site Manager
       </Button>
@@ -81,7 +81,7 @@ export function TopBar({
 
       <div className="mx-1 h-5 w-px bg-surface-border" />
 
-      <span className={cn("flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium", PILL_STYLES[status])}>
+      <span className={cn("flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-[12px] font-medium", PILL_STYLES[status])}>
         <ConnectionStatusIcon status={status} size={13} />
         {pillLabel}
       </span>

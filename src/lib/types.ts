@@ -161,3 +161,87 @@ export function defaultPortFor(protocol: Protocol): number {
       return 21;
   }
 }
+
+// -- Quick access pins --------------------------------------------------
+
+export type PinIconKey =
+  | "desktop"
+  | "downloads"
+  | "documents"
+  | "pictures"
+  | "videos"
+  | "music"
+  | "home"
+  | "this_pc"
+  | "drive"
+  | "recycle"
+  | "network"
+  | "folder"
+  | "remote";
+
+export type PinType =
+  /** A resolved via `known_folders` (or the special "this_pc" sentinel,
+   *  which opens the drives view instead of a real path). */
+  | "known"
+  /** A single drive pinned individually from the drives view, e.g. "D:\\". */
+  | "drive-root"
+  /** Any other local folder, added via the folder picker or "Pin to quick access". */
+  | "folder"
+  /** A \\server\share path. */
+  | "unc"
+  /** A virtual shell location that opens in the OS file explorer rather than
+   *  this app's own panes - Recycle Bin, Network. */
+  | "shell"
+  /** A remote directory on a saved site, shown only while connected to it. */
+  | "remote";
+
+export interface QuickAccessPin {
+  id: string;
+  type: PinType;
+  /** Meaning depends on `type`: a known-folder key or "this_pc" (known),
+   *  a drive letter like "D:\\" (drive-root), an absolute path (folder),
+   *  a \\server\share path (unc), "recycle-bin" | "network" (shell), or a
+   *  remote directory path (remote). */
+  path: string;
+  /** Only for `type: "remote"` - which saved site this pin belongs to. */
+  siteId?: string;
+  name: string;
+  iconKey: PinIconKey;
+  /** Only meaningful for user-added `folder` pins, which can pick their own
+   *  tile color; every other type keeps its fixed icon color. */
+  color?: string;
+}
+
+export type QuickAccessPosition = "top" | "titlebar" | "sidebar" | "pane";
+
+export function newPinId(): string {
+  return crypto.randomUUID();
+}
+
+export function defaultQuickAccessPins(): QuickAccessPin[] {
+  return [
+    { id: newPinId(), type: "known", path: "desktop", name: "Desktop", iconKey: "desktop" },
+    { id: newPinId(), type: "known", path: "downloads", name: "Downloads", iconKey: "downloads" },
+    { id: newPinId(), type: "known", path: "documents", name: "Documents", iconKey: "documents" },
+    { id: newPinId(), type: "known", path: "pictures", name: "Pictures", iconKey: "pictures" },
+    { id: newPinId(), type: "known", path: "videos", name: "Videos", iconKey: "videos" },
+    { id: newPinId(), type: "known", path: "this_pc", name: "This PC", iconKey: "this_pc" },
+  ];
+}
+
+export interface KnownFolders {
+  desktop: string | null;
+  downloads: string | null;
+  documents: string | null;
+  pictures: string | null;
+  videos: string | null;
+  music: string | null;
+  home: string | null;
+}
+
+export interface DriveInfo {
+  path: string;
+  name: string;
+  free_bytes: number;
+  total_bytes: number;
+}

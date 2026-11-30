@@ -10,6 +10,7 @@ import {
   Loader2,
   Monitor,
   Palette,
+  Pin,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import { useToastStore } from "../../store/useToastStore";
 import { friendlyMessage } from "../../lib/friendlyError";
 import { cn } from "../../lib/cn";
 import { UpdatesSection } from "./UpdatesSection";
+import { QuickAccessSection } from "./QuickAccessSection";
 
 interface SettingsModalProps {
   open: boolean;
@@ -52,6 +54,7 @@ type SectionId = import("../../store/useUiStore").SettingsSection;
 const NAV_ITEMS: { id: SectionId; label: string; Icon: ComponentType<{ size?: number; className?: string }> }[] = [
   { id: "appearance", label: "Appearance", Icon: Palette },
   { id: "transfers", label: "Transfers", Icon: ArrowLeftRight },
+  { id: "quickAccess", label: "Quick access", Icon: Pin },
   { id: "updates", label: "Updates", Icon: Download },
   { id: "storage", label: "Storage", Icon: FolderCog },
   { id: "about", label: "About", Icon: Info },
@@ -72,7 +75,7 @@ function SettingsCard({
 }) {
   const Icon = icon;
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-surface-border bg-surface-2 px-4 py-3">
+    <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
       {Icon && <Icon size={18} className="shrink-0 text-zinc-400" />}
       <div className="min-w-0 flex-1">
         <div className="text-[13px] font-medium text-zinc-100">{title}</div>
@@ -142,7 +145,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               key={item.id}
               onClick={() => setSection(item.id)}
               className={cn(
-                "flex items-center gap-2.5 rounded px-3 py-2 text-left text-[13px] transition-colors duration-150 ease-out",
+                "flex items-center gap-2.5 rounded-control px-3 py-2 text-left text-[13px] transition-colors duration-150 ease-out",
                 section === item.id
                   ? "bg-accent-600/15 font-medium text-accent-300"
                   : "text-zinc-400 hover:bg-surface-2 hover:text-zinc-200",
@@ -166,7 +169,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                       key={t.id}
                       onClick={() => setTheme(t.id)}
                       className={cn(
-                        "flex items-center gap-1.5 rounded border px-3 py-1.5 text-[12px] transition-colors duration-150 ease-out",
+                        "flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-[12px] transition-colors duration-150 ease-out",
                         theme === t.id
                           ? "border-accent-600 bg-accent-600/15 text-accent-300"
                           : "border-surface-border bg-surface-2 text-zinc-300 hover:bg-surface-3",
@@ -186,10 +189,10 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                       type="button"
                       title={s.label}
                       onClick={() => setAccentColor(s.id)}
-                      className="relative flex h-8 w-8 items-center justify-center rounded-full"
+                      className="relative flex h-8 w-8 items-center justify-center rounded-pill"
                     >
                       <motion.span
-                        className="absolute inset-0 rounded-full"
+                        className="absolute inset-0 rounded-pill"
                         style={{ backgroundColor: s.hex }}
                         initial={false}
                         animate={{ scale: accentColor === s.id ? 1 : 0.78 }}
@@ -262,6 +265,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               />
             </div>
           )}
+
+          {section === "quickAccess" && <QuickAccessSection />}
 
           {section === "updates" && <UpdatesSection appVersion={appVersion} />}
 

@@ -26,14 +26,14 @@ export function TabBar() {
                 transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "group relative flex h-7 max-w-[180px] shrink-0 items-center gap-1.5 rounded px-2.5 text-[12px] transition-colors",
+                  "group relative flex h-7 max-w-[180px] shrink-0 items-center gap-1.5 rounded-control px-2.5 text-[12px] transition-colors",
                   active ? "text-zinc-100" : "text-zinc-500 hover:text-zinc-300",
                 )}
               >
                 {active && (
                   <motion.div
                     layoutId="active-tab-bg"
-                    className="absolute inset-0 rounded bg-surface-2"
+                    className="absolute inset-0 rounded-control bg-surface-2"
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                   />
                 )}
@@ -49,7 +49,7 @@ export function TabBar() {
                       e.stopPropagation();
                       closeTab(tab.id);
                     }}
-                    className="relative shrink-0 rounded p-0.5 opacity-0 transition-opacity hover:bg-surface-3 group-hover:opacity-100"
+                    className="relative shrink-0 rounded-control p-0.5 opacity-0 transition-opacity hover:bg-surface-3 group-hover:opacity-100"
                   >
                     <X size={11} />
                   </span>

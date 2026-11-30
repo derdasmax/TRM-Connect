@@ -32,7 +32,19 @@
   --color-surface-1: #2c2c2c;
   --color-surface-2: #333333;
   --color-surface-3: #3f3f3f;
-  --color-surface-border: rgba(255, 255, 255, 0.08);
+  /* Soft, barely-there separators (~6% white/black) instead of hard 1px
+     lines - dark/light each tune the exact alpha below under `:root`. */
+  --color-surface-border: rgba(255, 255, 255, 0.06);
+
+  /* Central radius scale - every rounded corner in the app traces back to
+     one of these four, never a one-off value. Nesting rule: a child's
+     radius is its container's radius minus the child's own inset, so
+     concentric corners stay visually parallel (e.g. a control inset 4px
+     inside a 14px card reads as a clean ~10px corner, not a mismatched one). */
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-dialog: 20px;
+  --radius-pill: 9999px;
 
   --animate-fade-in: fade-in 150ms cubic-bezier(0.23, 1, 0.32, 1);
   --animate-slide-up: slide-up 180ms cubic-bezier(0.23, 1, 0.32, 1);
@@ -78,7 +90,7 @@
   --color-surface-1: #ffffff;
   --color-surface-2: #f9f9f9;
   --color-surface-3: #ececec;
-  --color-surface-border: rgba(0, 0, 0, 0.07);
+  --color-surface-border: rgba(0, 0, 0, 0.06);
 
   --acrylic-bg: rgba(252, 252, 252, 0.8);
   --acrylic-border: rgba(0, 0, 0, 0.06);
@@ -148,7 +160,7 @@ input, textarea {
 }
 ::-webkit-scrollbar-thumb {
   background: var(--color-surface-3);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -163,33 +175,36 @@ input, textarea {
 }
 
 /*
- * Fluent "card" surface: Local/Remote panes and the transfer queue sit on
- * the Mica canvas as distinct rounded containers rather than edge-to-edge
- * panels.
+ * Fluent "card" surface: Local/Remote panes, the transfer queue, InfoBars,
+ * the TopBar command bar and Toasts sit on the Mica canvas as distinct soft
+ * containers rather than edge-to-edge panels. Radius is `--radius-card`;
+ * pair this class with `rounded-card` (it isn't baked in here so the very
+ * few consumers that want a different tier - e.g. a dialog-level flyout -
+ * can override by applying a different `rounded-*` utility instead).
  */
 .fluent-card {
-  border-radius: 8px;
   background: var(--color-surface-1);
   border: 1px solid var(--color-surface-border);
 }
 
 /*
  * Acrylic material for floating/transient surfaces - Modal, ContextMenu,
- * CommandPalette, Toasts, DragGhost, Quick Look. Distinct from `.fluent-card`
- * (which is an opaque content layer): this one is genuinely translucent so
- * it reads as a separate material hovering above the canvas and cards.
+ * CommandPalette, Quick Look (dialog-tier, `rounded-dialog`) and DragGhost
+ * (card-tier, `rounded-card`). Distinct from `.fluent-card` (an opaque
+ * content layer): this one is genuinely translucent so it reads as a
+ * separate material hovering above the canvas and cards. Radius isn't
+ * baked in here either - add the matching `rounded-*` utility alongside it.
  * `prefers-reduced-transparency` and the OS high-contrast-adjacent case both
  * want a frostier, nearly-solid version instead of real blur.
  */
 .glass-flyout {
-  border-radius: 8px;
   background: var(--acrylic-bg);
   border: 1px solid var(--acrylic-border);
   backdrop-filter: var(--acrylic-blur);
   -webkit-backdrop-filter: var(--acrylic-blur);
   box-shadow:
     inset 0 1px 0 0 var(--acrylic-highlight),
-    0 16px 40px -8px rgba(0, 0, 0, 0.35);
+    0 24px 60px -16px rgba(2, 16, 46, 0.3);
 }
 
 @media (prefers-reduced-transparency: reduce) {

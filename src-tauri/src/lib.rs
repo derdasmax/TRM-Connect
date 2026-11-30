@@ -5,6 +5,34 @@ use state::AppState;
 use tauri::{Emitter, Manager};
 use trm_core::transfer::EngineEvent;
 
+/// `decorations: false` (custom titlebar) drops the native frame entirely on
+/// Windows, including the rounded corners + drop shadow Windows 11 normally
+/// gives every top-level window. DWM lets an app opt back into just the
+/// corner rounding via `DWMWA_WINDOW_CORNER_PREFERENCE` - purely cosmetic
+/// and safe to no-op if the call fails (older Windows, remote desktop, a
+/// quirky driver), so no error is ever surfaced for it. Windows 10 has no
+/// such attribute and silently ignores it, which matches the spec: it stays
+/// square there.
+#[cfg(target_os = "windows")]
+fn apply_rounded_corners(window: &tauri::WebviewWindow) {
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+
+    if let Ok(hwnd) = window.hwnd() {
+        let preference = DWMWCP_ROUND;
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &preference as *const _ as *const std::ffi::c_void,
+                std::mem::size_of_val(&preference) as u32,
+            );
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn apply_rounded_corners(_window: &tauri::WebviewWindow) {}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -13,7 +41,12 @@ pub fn run() {
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                apply_rounded_corners(&window);
+            }
+
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
@@ -91,6 +124,8 @@ pub fn run() {
             commands::connection::ping_site,
             commands::portable::is_portable_mode,
             commands::portable::set_portable_mode,
+            commands::quick_access::known_folders,
+            commands::quick_access::list_drives,
             commands::sync::diff_directories,
             commands::cloud_sync::cloud_sync_push,
             commands::cloud_sync::cloud_sync_pull,

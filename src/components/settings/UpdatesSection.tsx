@@ -18,7 +18,7 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
     <div className="flex flex-col gap-4">
       <SectionHeading>Updates</SectionHeading>
 
-      <div className="flex items-center gap-3 rounded-lg border border-surface-border bg-surface-2 px-4 py-3">
+      <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-medium text-zinc-100">TRM-Connect {appVersion ?? "…"}</div>
           <div className="mt-0.5 text-[12px] text-zinc-500">
@@ -46,7 +46,7 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
       </div>
 
       {(status === "error" || status === "no-release") && errorDetail && (
-        <details className="rounded-lg border border-surface-border bg-surface-1 px-4 py-2 text-[12px] text-zinc-400">
+        <details className="rounded-card border border-surface-border bg-surface-1 px-4 py-2 text-[12px] text-zinc-400">
           <summary className="cursor-pointer select-none text-zinc-300">Details</summary>
           <pre className="mt-2 whitespace-pre-wrap break-all font-mono text-[11px] select-text">{errorDetail}</pre>
         </details>
@@ -63,7 +63,7 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
       )}
 
       {status === "available" && (
-        <div className="flex flex-col gap-2 rounded-lg border border-accent-900/40 bg-accent-950/20 px-4 py-3">
+        <div className="flex flex-col gap-2 rounded-card border border-accent-900/40 bg-accent-950/20 px-4 py-3">
           {releaseNotes && (
             <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap text-[12px] text-accent-200">{releaseNotes}</pre>
           )}
@@ -74,9 +74,9 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
       )}
 
       {status === "downloading" && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
+        <div className="h-1.5 overflow-hidden rounded-pill bg-surface-3">
           <div
-            className="h-full rounded-full bg-accent-500 transition-[width] duration-200 ease-out"
+            className="h-full rounded-pill bg-accent-500 transition-[width] duration-200 ease-out"
             style={{ width: `${downloadProgress}%` }}
           />
         </div>
@@ -88,7 +88,7 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
         </Button>
       )}
 
-      <div className="flex items-center gap-3 rounded-lg border border-surface-border bg-surface-2 px-4 py-3">
+      <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-medium text-zinc-100">Check for updates automatically</div>
           <div className="mt-0.5 text-[12px] text-zinc-500">Checks silently right after startup.</div>

@@ -211,7 +211,7 @@ export function CommandPalette() {
           }}
         >
           <motion.div
-            className="glass-flyout flex max-h-[60vh] w-[min(90vw,560px)] flex-col overflow-hidden"
+            className="glass-flyout rounded-dialog flex max-h-[60vh] w-[min(90vw,560px)] flex-col overflow-hidden"
             initial={{ opacity: 0, scale: 0.96, y: -8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: -4 }}

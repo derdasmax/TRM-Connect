@@ -83,7 +83,7 @@ function BandwidthInput({ task }: { task: TransferTask }) {
           const mb = parseFloat(e.target.value);
           setBandwidthLimit(task.id, !e.target.value || Number.isNaN(mb) || mb <= 0 ? 0 : Math.round(mb * 1024 * 1024));
         }}
-        className="w-10 rounded border border-surface-border bg-surface-2 px-1 py-0 text-[10px] text-zinc-300 outline-none focus:border-accent-500"
+        className="w-10 rounded-control border border-surface-border bg-surface-2 px-1 py-0 text-[10px] text-zinc-300 outline-none focus:border-accent-500"
       />
     </label>
   );
@@ -131,10 +131,10 @@ function TaskRow({ task, draggable }: { task: TransferTask; draggable?: boolean 
           )}
         </div>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-surface-3">
+      <div className="h-1 overflow-hidden rounded-pill bg-surface-3">
         <motion.div
           className={cn(
-            "h-full rounded-full",
+            "h-full rounded-pill",
             task.status === "failed" ? "bg-red-500" : task.status === "completed" ? "bg-emerald-500" : "bg-accent-500",
           )}
           animate={{ width: `${task.status === "completed" ? 100 : pct}%` }}
@@ -188,7 +188,7 @@ export function TransferQueuePanel() {
   const active = activeList.filter((t) => t.status === "running").length + queuedList.length;
 
   return (
-    <div className="fluent-card mx-2 mb-2 flex flex-col overflow-hidden">
+    <div className="fluent-card rounded-card mx-2 mb-2 flex flex-col overflow-hidden">
       <div className="flex items-center gap-2 px-3 py-1.5">
         <button
           onClick={() => setTransferQueueCollapsed(!transferQueueCollapsed)}
@@ -199,7 +199,7 @@ export function TransferQueuePanel() {
           </motion.span>
           <span className="text-xs font-medium text-zinc-300">Transfers</span>
           {active > 0 && (
-            <span className="rounded-full bg-accent-600/30 px-1.5 py-0.5 text-[10px] text-accent-300">{active}</span>
+            <span className="rounded-pill bg-accent-600/30 px-1.5 py-0.5 text-[10px] text-accent-300">{active}</span>
           )}
         </button>
         <div className="flex gap-1">

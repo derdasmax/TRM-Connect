@@ -3,10 +3,12 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Copy, Download, Minus, Square, X } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
 import { isTauri } from "../../lib/api";
+import { useSettingsStore } from "../../store/useSettingsStore";
 import { useUiStore } from "../../store/useUiStore";
 import { useUpdateStore } from "../../store/useUpdateStore";
 import { TabBar } from "./TabBar";
 import { Logo } from "../ui/Logo";
+import { QuickAccessBar } from "../quickaccess/QuickAccessBar";
 
 const appWindow = isTauri() ? getCurrentWindow() : null;
 
@@ -41,6 +43,9 @@ export function TitleBar() {
   const [maximized, setMaximized] = useState(false);
   const updateStatus = useUpdateStore((s) => s.status);
   const updateVersion = useUpdateStore((s) => s.version);
+  const quickAccessVisible = useSettingsStore((s) => s.quickAccessVisible);
+  const quickAccessPosition = useSettingsStore((s) => s.quickAccessPosition);
+  const workspaceActions = useUiStore((s) => s.activeWorkspaceActions);
 
   useEffect(() => {
     if (!appWindow) return;
@@ -70,13 +75,32 @@ export function TitleBar() {
             exit={{ opacity: 0, scale: 0.9 }}
             transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
             onClick={() => useUiStore.getState().openSettingsModal("updates")}
-            className="mr-2 flex shrink-0 items-center gap-1.5 rounded-full bg-accent-600/20 px-2.5 py-1 text-[11px] font-medium text-accent-300 transition-colors duration-150 ease-out hover:bg-accent-600/30"
+            className="mr-2 flex shrink-0 items-center gap-1.5 rounded-pill bg-accent-600/20 px-2.5 py-1 text-[11px] font-medium text-accent-300 transition-colors duration-150 ease-out hover:bg-accent-600/30"
           >
             <Download size={11} />
             {updateStatus === "ready" ? "Restart to update" : `Update ${updateVersion ?? ""}`}
           </motion.button>
         )}
       </AnimatePresence>
+
+      {quickAccessVisible && quickAccessPosition === "titlebar" && workspaceActions && (
+        <QuickAccessBar
+          orientation="horizontal"
+          variant="icons"
+          localPath={workspaceActions.localPath}
+          remotePath={workspaceActions.remotePath}
+          connectedSiteId={workspaceActions.connectedSiteId}
+          onActivateLocal={workspaceActions.onActivateLocal}
+          onActivateRemote={workspaceActions.onActivateRemote}
+          onActivateThisPc={workspaceActions.onActivateThisPc}
+          onActivateShell={workspaceActions.onActivateShell}
+          onPinCurrentLocal={workspaceActions.onPinCurrentLocal}
+          onPinCurrentRemote={workspaceActions.onPinCurrentRemote}
+          onAddFolder={workspaceActions.onAddFolder}
+          onRelink={workspaceActions.onRelink}
+          className="mr-2 max-w-[40%] shrink"
+        />
+      )}
 
       <div className="flex h-full shrink-0 items-stretch">
         <button

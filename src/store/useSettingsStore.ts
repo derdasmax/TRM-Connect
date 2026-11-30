@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, isTauri } from "../lib/api";
+import { defaultQuickAccessPins, type QuickAccessPin, type QuickAccessPosition } from "../lib/types";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type AccentColor = "violet" | "blue" | "emerald" | "rose" | "amber" | "cyan";
@@ -19,6 +20,15 @@ interface SettingsState {
   confirmBeforeDelete: boolean;
   /** Silently check GitHub Releases for a newer build right after the splash screen closes. */
   autoCheckForUpdates: boolean;
+
+  quickAccessPins: QuickAccessPin[];
+  quickAccessVisible: boolean;
+  quickAccessPosition: QuickAccessPosition;
+  quickAccessShowLabels: boolean;
+  /** Sidebar width in px, only meaningful when `quickAccessPosition === "sidebar"`; dragged between 180-320. */
+  quickAccessSidebarWidth: number;
+  quickAccessSidebarCollapsed: boolean;
+
   setTheme: (theme: ThemeMode) => void;
   setAccentColor: (color: AccentColor) => void;
   setReduceMotion: (v: boolean) => void;
@@ -27,6 +37,18 @@ interface SettingsState {
   setVerifyChecksumsDefault: (v: boolean) => void;
   setConfirmBeforeDelete: (v: boolean) => void;
   setAutoCheckForUpdates: (v: boolean) => void;
+
+  setQuickAccessPins: (pins: QuickAccessPin[]) => void;
+  addQuickAccessPin: (pin: QuickAccessPin) => void;
+  removeQuickAccessPin: (id: string) => void;
+  updateQuickAccessPin: (id: string, patch: Partial<QuickAccessPin>) => void;
+  reorderQuickAccessPins: (fromId: string, toIndex: number) => void;
+  setQuickAccessVisible: (v: boolean) => void;
+  setQuickAccessPosition: (p: QuickAccessPosition) => void;
+  setQuickAccessShowLabels: (v: boolean) => void;
+  setQuickAccessSidebarWidth: (v: number) => void;
+  setQuickAccessSidebarCollapsed: (v: boolean) => void;
+  resetQuickAccessToDefault: () => void;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -40,6 +62,14 @@ export const useSettingsStore = create<SettingsState>()(
       verifyChecksumsDefault: false,
       confirmBeforeDelete: true,
       autoCheckForUpdates: true,
+
+      quickAccessPins: defaultQuickAccessPins(),
+      quickAccessVisible: true,
+      quickAccessPosition: "top",
+      quickAccessShowLabels: true,
+      quickAccessSidebarWidth: 220,
+      quickAccessSidebarCollapsed: false,
+
       setTheme: (theme) => set({ theme }),
       setAccentColor: (accentColor) => set({ accentColor }),
       setReduceMotion: (reduceMotion) => set({ reduceMotion }),
@@ -48,18 +78,47 @@ export const useSettingsStore = create<SettingsState>()(
       setVerifyChecksumsDefault: (verifyChecksumsDefault) => set({ verifyChecksumsDefault }),
       setConfirmBeforeDelete: (confirmBeforeDelete) => set({ confirmBeforeDelete }),
       setAutoCheckForUpdates: (autoCheckForUpdates) => set({ autoCheckForUpdates }),
+
+      setQuickAccessPins: (quickAccessPins) => set({ quickAccessPins }),
+      addQuickAccessPin: (pin) => set((s) => ({ quickAccessPins: [...s.quickAccessPins, pin] })),
+      removeQuickAccessPin: (id) => set((s) => ({ quickAccessPins: s.quickAccessPins.filter((p) => p.id !== id) })),
+      updateQuickAccessPin: (id, patch) =>
+        set((s) => ({ quickAccessPins: s.quickAccessPins.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+      reorderQuickAccessPins: (fromId, toIndex) =>
+        set((s) => {
+          const pins = [...s.quickAccessPins];
+          const fromIndex = pins.findIndex((p) => p.id === fromId);
+          if (fromIndex === -1) return {};
+          const [moved] = pins.splice(fromIndex, 1);
+          pins.splice(Math.max(0, Math.min(toIndex, pins.length)), 0, moved);
+          return { quickAccessPins: pins };
+        }),
+      setQuickAccessVisible: (quickAccessVisible) => set({ quickAccessVisible }),
+      setQuickAccessPosition: (quickAccessPosition) => set({ quickAccessPosition }),
+      setQuickAccessShowLabels: (quickAccessShowLabels) => set({ quickAccessShowLabels }),
+      setQuickAccessSidebarWidth: (v) => set({ quickAccessSidebarWidth: Math.max(180, Math.min(320, v)) }),
+      setQuickAccessSidebarCollapsed: (quickAccessSidebarCollapsed) => set({ quickAccessSidebarCollapsed }),
+      resetQuickAccessToDefault: () => set({ quickAccessPins: defaultQuickAccessPins() }),
     }),
     {
       name: "trm-connect.settings",
-      version: 2,
+      version: 3,
       // v1 -> v2: the default accent moved from a generic violet to Windows
       // Blue (#0078d4) for the Fluent/Win11 redesign. Only installs that
       // never touched the setting (still sitting on the old "violet"
       // default) get carried forward - a deliberate pick of violet is just
       // a regular accent choice and stays untouched by a version bump.
+      // v2 -> v3: introduces the Quick Access bar - every existing install
+      // gets seeded with the same default pin set a first-run install would get.
       migrate: (persisted) => {
         const state = persisted as SettingsState;
         if (state.accentColor === "violet") state.accentColor = "blue";
+        if (!state.quickAccessPins) state.quickAccessPins = defaultQuickAccessPins();
+        if (state.quickAccessVisible === undefined) state.quickAccessVisible = true;
+        if (!state.quickAccessPosition) state.quickAccessPosition = "top";
+        if (state.quickAccessShowLabels === undefined) state.quickAccessShowLabels = true;
+        if (!state.quickAccessSidebarWidth) state.quickAccessSidebarWidth = 220;
+        if (state.quickAccessSidebarCollapsed === undefined) state.quickAccessSidebarCollapsed = false;
         return state;
       },
     },

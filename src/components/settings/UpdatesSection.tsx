@@ -45,7 +45,7 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
         </div>
       </div>
 
-      {status === "error" && errorDetail && (
+      {(status === "error" || status === "no-release") && errorDetail && (
         <details className="rounded-lg border border-surface-border bg-surface-1 px-4 py-2 text-[12px] text-zinc-400">
           <summary className="cursor-pointer select-none text-zinc-300">Details</summary>
           <pre className="mt-2 whitespace-pre-wrap break-all font-mono text-[11px] select-text">{errorDetail}</pre>

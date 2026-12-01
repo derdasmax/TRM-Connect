@@ -172,11 +172,11 @@ export function QuickLookModal({ entry, connectionId, onClose, onSaved }: QuickL
           }}
         >
           <motion.div
-            className="flex h-[80vh] w-[min(90vw,900px)] flex-col overflow-hidden rounded-xl border border-surface-border bg-surface-1 shadow-2xl"
+            className="glass-flyout rounded-dialog flex h-[80vh] w-[min(90vw,900px)] flex-col overflow-hidden"
             initial={{ opacity: 0, scale: 0.97, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 4 }}
-            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
           >
             <div className="flex items-center justify-between border-b border-surface-border px-4 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
@@ -246,12 +246,12 @@ export function QuickLookModal({ entry, connectionId, onClose, onSaved }: QuickL
                 <img
                   src={convertFileSrc(localPath)}
                   alt={entry.name}
-                  className="max-h-full max-w-full rounded object-contain shadow-lg"
+                  className="max-h-full max-w-full rounded-card object-contain shadow-lg"
                 />
               )}
 
               {!loading && !error && kind === "pdf" && localPath && (
-                <iframe title={entry.name} src={convertFileSrc(localPath)} className="h-full w-full rounded bg-white" />
+                <iframe title={entry.name} src={convertFileSrc(localPath)} className="h-full w-full rounded-card bg-white" />
               )}
 
               {!loading && !error && kind === "text" && textContent != null && editing && (
@@ -260,12 +260,12 @@ export function QuickLookModal({ entry, connectionId, onClose, onSaved }: QuickL
                   spellCheck={false}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  className="h-full w-full resize-none overflow-auto rounded bg-surface-2/60 p-3 font-mono text-[12px] leading-relaxed text-zinc-100 outline-none focus:ring-1 focus:ring-accent-500"
+                  className="h-full w-full resize-none overflow-auto rounded-card bg-surface-2/60 p-3 font-mono text-[12px] leading-relaxed text-zinc-100 outline-none focus:ring-1 focus:ring-accent-500"
                 />
               )}
 
               {!loading && !error && kind === "text" && textContent != null && !editing && (
-                <pre className="h-full w-full overflow-auto whitespace-pre-wrap break-words rounded bg-surface-2/60 p-3 font-mono text-[12px] leading-relaxed">
+                <pre className="h-full w-full overflow-auto whitespace-pre-wrap break-words rounded-card bg-surface-2/60 p-3 font-mono text-[12px] leading-relaxed">
                   {highlighted != null ? (
                     <code className="hljs !bg-transparent" dangerouslySetInnerHTML={{ __html: highlighted }} />
                   ) : (

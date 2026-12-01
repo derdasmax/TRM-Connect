@@ -4,7 +4,7 @@ resolver = "2"
 
 [package]
 name = "app"
-version = "0.1.0"
+version = "1.0.1"
 description = "TRM-Connect - modern SFTP/FTP/FTPS/SCP client"
 authors = ["TRM-Connect contributors"]
 license = "MIT"
@@ -31,8 +31,31 @@ tauri-plugin-log = "2"
 tauri-plugin-dialog = "2.7.2"
 tauri-plugin-fs = "2.5.1"
 tauri-plugin-os = "2.3.2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+tauri-plugin-opener = "2"
 tokio = { version = "1.53.1", features = ["full"] }
 anyhow = "1.0.104"
 uuid = { version = "1.26.0", features = ["v4", "serde"] }
 chrono = { version = "0.4.45", features = ["serde"] }
 tokio-util = "0.7.19"
+# Standard per-OS folders (Desktop/Downloads/Documents/...) for Quick Access -
+# resolves OneDrive-redirected paths on Windows correctly, unlike a hardcoded
+# "%USERPROFILE%\Desktop".
+dirs = "6"
+
+# "Report a problem" (Settings -> Storage) zips the log files + sanitized
+# system info for the user to attach to a bug report.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# Decoding a FileZilla sitemanager.xml export's plaintext-password field
+# (site_import.rs). Pinned to the same version trm-core already resolves,
+# so there's a single copy in the dependency graph.
+base64 = "0.23.1"
+
+# Matches the exact `windows` version tauri itself pins, so there's a single
+# resolved copy in the dependency graph and `window.hwnd()` (which returns
+# tauri's own re-export of `windows::Win32::Foundation::HWND`) is usable
+# directly without a type mismatch.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }

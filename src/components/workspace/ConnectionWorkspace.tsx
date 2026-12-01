@@ -1,21 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { Loader2, Plug, RotateCcw, Server, ShieldCheck, X } from "lucide-react";
+import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
+import { openPath } from "@tauri-apps/plugin-opener";
+import { ChevronLeft, ChevronRight, Loader2, Plug, RotateCcw, Server, ShieldCheck } from "lucide-react";
 import { TopBar } from "../layout/TopBar";
 import { Pane } from "../browser/Pane";
+import { TerminalView } from "../terminal/TerminalView";
 import { DragGhost, type DragGhostInfo } from "../browser/DragGhost";
+import { useFileDragStore } from "../../store/useFileDragStore";
+import { QuickAccessBar } from "../quickaccess/QuickAccessBar";
 import { ConflictDialog } from "../transfers/ConflictDialog";
 import { SyncDirectoriesDialog } from "../sync/SyncDirectoriesDialog";
 import { CloudSyncDialog } from "../sync/CloudSyncDialog";
 import { SiteManagerModal } from "../sitemanager/SiteManagerModal";
 import { QuickConnectModal } from "../sitemanager/QuickConnectModal";
+import { SecretRecoveryModal } from "../sitemanager/SecretRecoveryModal";
 import { ErrorNotice } from "../common/ErrorNotice";
 import { Button, IconButton } from "../ui/Button";
+import { InfoBar } from "../ui/InfoBar";
 import { usePane } from "../../hooks/usePane";
 import { joinPath } from "../../lib/format";
+import { cn } from "../../lib/cn";
 import { useConflictAwareEnqueue } from "../../hooks/useConflictAwareEnqueue";
 import { api, isTauri } from "../../lib/api";
 import { isTypingTarget } from "../../lib/dom";
+import { isSecretDecryptError } from "../../lib/friendlyError";
 import { useSettingsStore } from "../../store/useSettingsStore";
 import { useSessionStore } from "../../store/useSessionStore";
 import { useRecentPathsStore } from "../../store/useRecentPathsStore";
@@ -24,7 +33,8 @@ import { useToastStore } from "../../store/useToastStore";
 import { useTabsStore } from "../../store/useTabsStore";
 import { useUiStore } from "../../store/useUiStore";
 import { createUndoStore } from "../../store/useUndoStore";
-import type { ConnectionInfo, SiteProfile } from "../../lib/types";
+import { newPinId } from "../../lib/types";
+import type { AuthMethod, ConnectionInfo, DriveInfo, QuickAccessPin, SiteProfile } from "../../lib/types";
 
 function basename(path: string): string {
   return path.split(/[/\\]/).filter(Boolean).pop() ?? path;
@@ -51,6 +61,9 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
   const [siteManagerOpen, setSiteManagerOpen] = useState(false);
   const [quickConnectOpen, setQuickConnectOpen] = useState(false);
   const [hostKeyNotice, setHostKeyNotice] = useState<{ fingerprint: string; canPin: boolean } | null>(null);
+  // Set instead of a plain connectError when a saved site's password/key
+  // passphrase can't be decrypted - see SecretRecoveryModal.
+  const [secretRecoverySite, setSecretRecoverySite] = useState<SiteProfile | null>(null);
   const [dragOverRemote, setDragOverRemote] = useState(false);
   const [dragGhost, setDragGhost] = useState<DragGhostInfo | null>(null);
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
@@ -59,7 +72,13 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
   const [sessionRestoreDismissed, setSessionRestoreDismissed] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
+  const [terminalOpen, setTerminalOpen] = useState(false);
+  // Lazily mounted on first use - most connections never open a terminal,
+  // and TerminalView opens a real SSH shell channel the moment it mounts.
+  const [terminalEverOpened, setTerminalEverOpened] = useState(false);
+  const [terminalInitialCwd, setTerminalInitialCwd] = useState<string | null>(null);
 
+  const localPaneRef = useRef<HTMLDivElement>(null);
   const remotePaneRef = useRef<HTMLDivElement>(null);
   const connectionRef = useRef<ConnectionInfo | null>(null);
   // What to reconnect with (and where to resume browsing) once the active
@@ -85,6 +104,14 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
   const sites = useSitesStore((s) => s.sites);
   const { setTabTitle, setTabStatus } = useTabsStore();
   const currentSiteName = activeSiteId ? sites.find((s) => s.id === activeSiteId)?.name ?? null : null;
+
+  const quickAccessVisible = useSettingsStore((s) => s.quickAccessVisible);
+  const quickAccessPosition = useSettingsStore((s) => s.quickAccessPosition);
+  const quickAccessShowLabels = useSettingsStore((s) => s.quickAccessShowLabels);
+  const quickAccessSidebarWidth = useSettingsStore((s) => s.quickAccessSidebarWidth);
+  const quickAccessSidebarCollapsed = useSettingsStore((s) => s.quickAccessSidebarCollapsed);
+  const [showDrives, setShowDrives] = useState(false);
+  const [drives, setDrives] = useState<DriveInfo[]>([]);
 
   useEffect(() => {
     void api.localHomeDir().then(setHomeDir);
@@ -271,12 +298,25 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
       canUndo,
       canRedo,
       connected: !!connection,
+      localPath: localPane.path,
+      remotePath: connection ? remotePane.path : null,
+      connectedSiteId: activeSiteId,
+      onActivateLocal: activateLocalPath,
+      onActivateRemote: (siteId, path) => {
+        if (connection && activeSiteId === siteId) remotePane.navigate(path);
+      },
+      onActivateThisPc: openDrivesView,
+      onActivateShell: (kind) => void activateShell(kind),
+      onPinCurrentLocal: pinCurrentLocal,
+      onPinCurrentRemote: connection && activeSiteId ? pinCurrentRemote : undefined,
+      onAddFolder: () => void addFolderPin(),
+      onRelink: (pin) => void relinkPin(pin),
     });
     return () => {
       if (useUiStore.getState().activeWorkspaceActions) useUiStore.getState().setActiveWorkspaceActions(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, connection, canUndo, canRedo]);
+  }, [active, connection, canUndo, canRedo, localPane.path, remotePane.path, activeSiteId]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -387,6 +427,77 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connection, remotePane.path, remotePane.sep]);
 
+  // In-app (pane-to-pane) drag, pointer-based rather than HTML5 draggable -
+  // see useFileDragStore. This effect only tracks whether a drag is active;
+  // it re-reads the store's latest value inside the handlers rather than
+  // depending on it directly, so the window listeners aren't torn down and
+  // re-added on every pointer move.
+  const fileDrag = useFileDragStore((s) => s.drag);
+  const fileDragActive = fileDrag != null;
+  const fileDragLocalArmed = !!fileDrag && fileDrag.source === "remote" && fileDrag.armed;
+  const fileDragRemoteArmed = !!fileDrag && fileDrag.source === "local" && fileDrag.armed;
+  useEffect(() => {
+    if (!fileDragActive) return;
+    function targetRectFor(source: "local" | "remote") {
+      return source === "local" ? remotePaneRef.current?.getBoundingClientRect() : localPaneRef.current?.getBoundingClientRect();
+    }
+    function isOver(rect: DOMRect | undefined, x: number, y: number) {
+      return !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    }
+    function onMouseMove(e: MouseEvent) {
+      const drag = useFileDragStore.getState().drag;
+      if (!drag) return;
+      const armed = isOver(targetRectFor(drag.source), e.clientX, e.clientY);
+      useFileDragStore.getState().move(e.clientX, e.clientY, armed);
+    }
+    function onMouseUp(e: MouseEvent) {
+      const drag = useFileDragStore.getState().drag;
+      useFileDragStore.getState().end();
+      if (!drag || !connection) return;
+      const armed = isOver(targetRectFor(drag.source), e.clientX, e.clientY);
+      if (!armed) return;
+      if (drag.source === "local") {
+        const targets = drag.paths.map((p) => {
+          const entry = localPane.entries.find((en) => en.path === p);
+          return {
+            sourcePath: p,
+            destDir: remotePane.path,
+            name: entry?.name ?? basename(p),
+            sep: remotePane.sep,
+            size: entry?.size ?? 0,
+            modified: entry?.modified ?? null,
+          };
+        });
+        void conflictAware.start("upload", connection.connection_id, targets, {
+          verifyChecksum: useSettingsStore.getState().verifyChecksumsDefault,
+          siteName: currentSiteName,
+        });
+      } else {
+        const targets = drag.paths.map((p) => {
+          const entry = remotePane.entries.find((en) => en.path === p);
+          return {
+            sourcePath: p,
+            destDir: localPane.path,
+            name: entry?.name ?? basename(p),
+            sep: localPane.sep,
+            size: entry?.size ?? 0,
+            modified: entry?.modified ?? null,
+          };
+        });
+        void conflictAware.start("download", connection.connection_id, targets, {
+          verifyChecksum: useSettingsStore.getState().verifyChecksumsDefault,
+          siteName: currentSiteName,
+        });
+      }
+    }
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+  }, [fileDragActive, connection, localPane.path, localPane.sep, localPane.entries, remotePane.path, remotePane.sep, remotePane.entries, conflictAware, currentSiteName]);
+
   async function handleConnect(profile: SiteProfile, siteId: string | null, targetDir?: string) {
     reconnectAbortRef.current = true;
     // usePane's own connectionId-change effect resets to "/" the moment the
@@ -409,10 +520,42 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
         setHostKeyNotice({ fingerprint: info.host_key_fingerprint, canPin: !!siteId });
       }
     } catch (e) {
-      setConnectError(String(e));
+      const raw = String(e);
+      const site = siteId ? sites.find((s) => s.id === siteId) : undefined;
+      if (site && isSecretDecryptError(raw)) {
+        setSecretRecoverySite(site);
+      } else {
+        setConnectError(raw);
+      }
     } finally {
       setConnecting(false);
     }
+  }
+
+  /** Connects with a freshly typed secret (bypassing the stored, undecryptable
+   *  one) and, on success, re-saves it so the site stops hitting the same
+   *  failure. Rejects on a wrong password/passphrase, leaving the recovery
+   *  modal open for another try. */
+  async function recoverSecretAndConnect(site: SiteProfile, secret: string) {
+    const auth: AuthMethod =
+      site.auth.kind === "private_key"
+        ? { kind: "private_key", key_path: site.auth.key_path, passphrase: { value: secret, is_encrypted: false } }
+        : { kind: "password", password: { value: secret, is_encrypted: false } };
+    const plainProfile: SiteProfile = { ...site, auth };
+
+    const info = await api.quickConnect(plainProfile);
+
+    // Connected - heal the stored secret so this site doesn't keep failing.
+    await saveSite({ ...site, auth }).catch(() => {});
+
+    setConnection(info);
+    setActiveSiteId(site.id);
+    lastConnectRef.current = { profile: plainProfile, siteId: site.id };
+    useSessionStore.getState().setLastSite(site.id, site.remote_dir || null);
+    if (info.host_key_fingerprint && info.host_key_matched_pinned == null) {
+      setHostKeyNotice({ fingerprint: info.host_key_fingerprint, canPin: true });
+    }
+    setSecretRecoverySite(null);
   }
 
   async function handleDisconnect() {
@@ -424,6 +567,28 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
     setActiveSiteId(null);
   }
 
+  const supportsTerminal = connection?.protocol === "sftp" || connection?.protocol === "scp";
+
+  // A new connection means the old one's SSH session (and any shell riding
+  // it) is already gone server-side - drop the terminal view along with it
+  // rather than leaving TerminalView pointed at a dead connection id.
+  const prevConnectionIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = connection?.connection_id ?? null;
+    if (prevConnectionIdRef.current === id) return;
+    prevConnectionIdRef.current = id;
+    setTerminalOpen(false);
+    setTerminalEverOpened(false);
+    setTerminalInitialCwd(null);
+  }, [connection?.connection_id]);
+
+  function openTerminalHere(cwd?: string) {
+    if (!supportsTerminal) return;
+    setTerminalInitialCwd(cwd ?? remotePane.path);
+    setTerminalEverOpened(true);
+    setTerminalOpen(true);
+  }
+
   async function trustHostKey() {
     if (!hostKeyNotice || !activeSiteId) {
       setHostKeyNotice(null);
@@ -433,6 +598,132 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
     if (site) await saveSite({ ...site, pinned_host_key_fingerprint: hostKeyNotice.fingerprint });
     setHostKeyNotice(null);
   }
+
+  function pinCurrentLocal() {
+    useSettingsStore
+      .getState()
+      .addQuickAccessPin({
+        id: newPinId(),
+        type: "folder",
+        path: localPane.path,
+        name: basename(localPane.path),
+        iconKey: "folder",
+        color: "#FCD34D",
+      });
+  }
+
+  function pinCurrentRemote() {
+    if (!connection || !activeSiteId) return;
+    useSettingsStore.getState().addQuickAccessPin({
+      id: newPinId(),
+      type: "remote",
+      path: remotePane.path,
+      siteId: activeSiteId,
+      name: basename(remotePane.path),
+      iconKey: "remote",
+    });
+  }
+
+  async function addFolderPin() {
+    if (!isTauri()) return;
+    const dir = await openFolderDialog({ directory: true });
+    if (typeof dir === "string") {
+      useSettingsStore.getState().addQuickAccessPin({
+        id: newPinId(),
+        type: "folder",
+        path: dir,
+        name: basename(dir),
+        iconKey: "folder",
+        color: "#FCD34D",
+      });
+    }
+  }
+
+  async function relinkPin(pin: QuickAccessPin) {
+    if (!isTauri()) return;
+    const dir = await openFolderDialog({ directory: true });
+    if (typeof dir === "string") {
+      // A "known" pin (Desktop, Downloads, …) resolves through its fixed
+      // OS-folder key, not an arbitrary path - relinking it to a folder the
+      // user picked by hand only makes sense as a plain folder pin from
+      // here on, otherwise the new path could never resolve.
+      useSettingsStore.getState().updateQuickAccessPin(pin.id, {
+        type: pin.type === "known" ? "folder" : pin.type,
+        path: dir,
+        name: basename(dir),
+        color: pin.type === "known" ? "#FCD34D" : pin.color,
+      });
+    }
+  }
+
+  function activateLocalPath(path: string) {
+    setShowDrives(false);
+    localPane.navigate(path);
+  }
+
+  function openDrivesView() {
+    setShowDrives(true);
+    void api.listDrives().then(setDrives);
+  }
+
+  async function activateShell(kind: "recycle-bin" | "network") {
+    if (!isTauri()) return;
+    await openPath(kind === "recycle-bin" ? "shell:RecycleBinFolder" : "shell:NetworkPlacesFolder").catch(() => {});
+  }
+
+  function pinFolderEntryLocal(path: string, name: string) {
+    useSettingsStore.getState().addQuickAccessPin({
+      id: newPinId(),
+      type: "folder",
+      path,
+      name,
+      iconKey: "folder",
+      color: "#FCD34D",
+    });
+  }
+
+  function pinFolderEntryRemote(path: string, name: string) {
+    if (!connection || !activeSiteId) return;
+    useSettingsStore.getState().addQuickAccessPin({
+      id: newPinId(),
+      type: "remote",
+      path,
+      siteId: activeSiteId,
+      name,
+      iconKey: "remote",
+    });
+  }
+
+  function startSidebarResize(e: React.MouseEvent) {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = useSettingsStore.getState().quickAccessSidebarWidth;
+    function onMove(ev: MouseEvent) {
+      useSettingsStore.getState().setQuickAccessSidebarWidth(startWidth + (ev.clientX - startX));
+    }
+    function onUp() {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    }
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }
+
+  const quickAccessProps = {
+    localPath: localPane.path,
+    remotePath: connection ? remotePane.path : null,
+    connectedSiteId: activeSiteId,
+    onActivateLocal: activateLocalPath,
+    onActivateRemote: (siteId: string, path: string) => {
+      if (connection && activeSiteId === siteId) remotePane.navigate(path);
+    },
+    onActivateThisPc: openDrivesView,
+    onActivateShell: (kind: "recycle-bin" | "network") => void activateShell(kind),
+    onPinCurrentLocal: pinCurrentLocal,
+    onPinCurrentRemote: connection && activeSiteId ? pinCurrentRemote : undefined,
+    onAddFolder: () => void addFolderPin(),
+    onRelink: (pin: QuickAccessPin) => void relinkPin(pin),
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -451,36 +742,43 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
         onRedo={() => void handleRedo()}
         onSyncDirectories={() => setSyncDialogOpen(true)}
         onCloudSync={() => setCloudSyncOpen(true)}
+        onToggleTerminal={supportsTerminal ? () => (terminalOpen ? setTerminalOpen(false) : openTerminalHere()) : undefined}
+        terminalActive={terminalOpen}
       />
 
+      {quickAccessVisible && quickAccessPosition === "top" && (
+        <QuickAccessBar
+          orientation="horizontal"
+          variant={quickAccessShowLabels ? "full" : "icons"}
+          {...quickAccessProps}
+          className="fluent-card rounded-card mx-2 mt-2 flex h-10 items-center px-2"
+        />
+      )}
+
       {connectError && (
-        <div className="flex items-center justify-between border-b border-red-900/40 bg-red-950/40 px-4 py-2 text-[13px] text-red-300">
+        <InfoBar variant="error" onDismiss={() => setConnectError(null)}>
           <ErrorNotice raw={connectError} />
-          <IconButton onClick={() => setConnectError(null)} title="Dismiss">
-            <X size={14} />
-          </IconButton>
-        </div>
+        </InfoBar>
       )}
 
       {actionError && (
-        <div className="flex items-center justify-between border-b border-red-900/40 bg-red-950/40 px-4 py-2 text-[13px] text-red-300">
+        <InfoBar variant="error" onDismiss={() => setActionError(null)}>
           <ErrorNotice raw={actionError} />
-          <IconButton onClick={() => setActionError(null)} title="Dismiss">
-            <X size={14} />
-          </IconButton>
-        </div>
+        </InfoBar>
       )}
 
       {reconnecting && (
-        <div className="flex items-center justify-between border-b border-amber-900/40 bg-amber-950/30 px-4 py-2 text-[13px] text-amber-200">
-          <span className="flex items-center gap-2">
-            <Loader2 size={14} className="animate-spin" />
-            Connection lost. Reconnecting… (attempt {reconnectAttempt}/5)
-          </span>
-          <Button variant="ghost" onClick={cancelReconnect} className="!py-0.5 text-amber-200 hover:bg-amber-500/20">
-            Cancel
-          </Button>
-        </div>
+        <InfoBar
+          variant="warning"
+          icon={<Loader2 size={15} className="animate-spin" />}
+          actions={
+            <Button variant="ghost" onClick={cancelReconnect} className="!py-0.5 text-amber-200 hover:bg-amber-500/20">
+              Cancel
+            </Button>
+          }
+        >
+          Connection lost. Reconnecting… (attempt {reconnectAttempt}/5)
+        </InfoBar>
       )}
 
       {!connection &&
@@ -489,47 +787,92 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
         !sessionRestoreDismissed &&
         lastSiteId &&
         sites.some((s) => s.id === lastSiteId) && (
-        <div className="flex items-center justify-between border-b border-accent-900/40 bg-accent-950/20 px-4 py-2 text-[13px] text-accent-200">
-          <span className="flex items-center gap-2">
-            <RotateCcw size={14} />
-            Reconnect to {sites.find((s) => s.id === lastSiteId)?.name}?
-          </span>
-          <div className="flex items-center gap-2">
+        <InfoBar
+          variant="info"
+          icon={<RotateCcw size={15} />}
+          onDismiss={() => setSessionRestoreDismissed(true)}
+          actions={
             <Button variant="ghost" onClick={() => void restoreLastSession()} className="!py-0.5 text-accent-200 hover:bg-accent-500/20">
               <Plug size={13} /> Reconnect
             </Button>
-            <IconButton onClick={() => setSessionRestoreDismissed(true)} title="Dismiss">
-              <X size={14} />
-            </IconButton>
-          </div>
-        </div>
+          }
+        >
+          Reconnect to {sites.find((s) => s.id === lastSiteId)?.name}?
+        </InfoBar>
       )}
 
       {hostKeyNotice && (
-        <div className="flex items-center justify-between border-b border-amber-900/40 bg-amber-950/30 px-4 py-2 text-[13px] text-amber-200">
-          <span className="flex items-center gap-2">
-            <ShieldCheck size={14} />
-            First connection to this server. Host key fingerprint: <code className="font-mono">{hostKeyNotice.fingerprint}</code>
-          </span>
-          <div className="flex items-center gap-2">
-            {hostKeyNotice.canPin && (
+        <InfoBar
+          variant="warning"
+          icon={<ShieldCheck size={15} />}
+          onDismiss={() => setHostKeyNotice(null)}
+          actions={
+            hostKeyNotice.canPin ? (
               <Button variant="ghost" onClick={trustHostKey} className="!py-0.5 text-amber-200 hover:bg-amber-500/20">
                 <ShieldCheck size={13} /> Trust &amp; remember
               </Button>
-            )}
-            <IconButton onClick={() => setHostKeyNotice(null)} title="Dismiss">
-              <X size={14} />
-            </IconButton>
-          </div>
-        </div>
+            ) : undefined
+          }
+        >
+          First connection to this server. Host key fingerprint: <code className="font-mono">{hostKeyNotice.fingerprint}</code>
+        </InfoBar>
       )}
 
       <div className="flex min-h-0 flex-1">
+        {quickAccessVisible && quickAccessPosition === "sidebar" && (
+          <>
+            <div
+              className="flex shrink-0 flex-col gap-0.5 overflow-hidden py-2 pl-2 pr-1"
+              style={{ width: quickAccessSidebarCollapsed ? 44 : quickAccessSidebarWidth }}
+            >
+              <div className="mb-1 flex items-center justify-between px-1">
+                {!quickAccessSidebarCollapsed && (
+                  <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                    Quick access
+                  </span>
+                )}
+                <IconButton
+                  title={quickAccessSidebarCollapsed ? "Expand Quick access" : "Collapse Quick access"}
+                  onClick={() => useSettingsStore.getState().setQuickAccessSidebarCollapsed(!quickAccessSidebarCollapsed)}
+                  className="shrink-0"
+                >
+                  {quickAccessSidebarCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+                </IconButton>
+              </div>
+              <QuickAccessBar
+                orientation="vertical"
+                variant={quickAccessSidebarCollapsed ? "icons" : "full"}
+                {...quickAccessProps}
+                className="flex-1"
+              />
+            </div>
+            <div
+              onMouseDown={startSidebarResize}
+              className="w-1 shrink-0 cursor-col-resize rounded-pill hover:bg-accent-600/30"
+            />
+          </>
+        )}
+        {terminalEverOpened && connection && (
+          <div className={cn("min-h-0 flex-1 p-2", terminalOpen ? "flex" : "hidden")}>
+            <TerminalView connectionId={connection.connection_id} initialCwd={terminalInitialCwd} />
+          </div>
+        )}
+        <div className={cn("flex min-h-0 flex-1 gap-2 p-2", terminalOpen && "hidden")}>
+        <div ref={localPaneRef} className="flex min-w-0 flex-1 overflow-hidden rounded-card">
         <Pane
           title="Local"
           pane={localPane}
           transferLabel="Upload to remote"
           transferDisabled={!connection}
+          quickAccess={
+            quickAccessVisible && quickAccessPosition === "pane" ? (
+              <QuickAccessBar orientation="horizontal" variant="icons" {...quickAccessProps} className="px-1" />
+            ) : undefined
+          }
+          drivesView={showDrives ? drives : null}
+          onSelectDrive={activateLocalPath}
+          onPinFolder={(entry) => pinFolderEntryLocal(entry.path, entry.name)}
+          dropHighlight={fileDragLocalArmed}
           onTransferSelection={() => {
             if (!connection) return;
             const targets = localPane.entries
@@ -548,13 +891,15 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
             });
           }}
         />
-        <div className="w-px shrink-0 bg-surface-border" />
-        <div ref={remotePaneRef} className="flex min-w-0 flex-1">
+        </div>
+        <div ref={remotePaneRef} className="flex min-w-0 flex-1 overflow-hidden rounded-card">
           {connection ? (
             <Pane
               title="Remote"
               pane={remotePane}
               transferLabel="Download to local"
+              onPinFolder={(entry) => pinFolderEntryRemote(entry.path, entry.name)}
+              onOpenTerminalHere={supportsTerminal ? (path) => openTerminalHere(path) : undefined}
               onTransferSelection={() => {
                 const targets = remotePane.entries
                   .filter((e) => remotePane.selection.has(e.path) && !e.is_dir)
@@ -571,15 +916,15 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
                   siteName: currentSiteName,
                 });
               }}
-              dropHighlight={dragOverRemote}
+              dropHighlight={dragOverRemote || fileDragRemoteArmed}
             />
           ) : reconnecting ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-surface-1 text-zinc-500">
+            <div className="fluent-card rounded-card flex flex-1 flex-col items-center justify-center gap-3 text-zinc-500">
               <Loader2 size={28} className="animate-spin text-amber-400" />
               <p className="text-sm">Reconnecting to {currentSiteName ?? "server"}…</p>
             </div>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-surface-1 text-zinc-500">
+            <div className="fluent-card rounded-card flex flex-1 flex-col items-center justify-center gap-3 text-zinc-500">
               <p className="text-sm">Not connected</p>
               <div className="flex gap-2">
                 <Button variant="primary" onClick={() => setQuickConnectOpen(true)}>
@@ -592,6 +937,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
             </div>
           )}
         </div>
+        </div>
       </div>
 
       <SiteManagerModal
@@ -603,6 +949,11 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
         open={quickConnectOpen}
         onClose={() => setQuickConnectOpen(false)}
         onConnect={(profile) => void handleConnect(profile, null)}
+      />
+      <SecretRecoveryModal
+        site={secretRecoverySite}
+        onClose={() => setSecretRecoverySite(null)}
+        onSubmit={(secret) => recoverSecretAndConnect(secretRecoverySite as SiteProfile, secret)}
       />
       <ConflictDialog
         conflict={conflictAware.current}
@@ -633,7 +984,21 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
           suggestedPath={joinPath(remotePane.path, ".trm-connect-sync.json", remotePane.sep)}
         />
       )}
-      <DragGhost info={dragGhost} />
+      <DragGhost
+        info={
+          dragGhost ??
+          (fileDrag
+            ? {
+                x: fileDrag.x,
+                y: fileDrag.y,
+                name: fileDrag.name,
+                count: fileDrag.count,
+                totalSize: fileDrag.totalSize,
+                armed: fileDrag.armed,
+              }
+            : null)
+        }
+      />
     </div>
   );
 }

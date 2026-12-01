@@ -2,21 +2,26 @@ import { AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
 import { SplashScreen } from "./components/layout/SplashScreen";
 import { OnboardingTour } from "./components/onboarding/OnboardingTour";
-import { TabBar } from "./components/layout/TabBar";
+import { TitleBar } from "./components/layout/TitleBar";
 import { CommandPalette } from "./components/layout/CommandPalette";
 import { ConnectionWorkspace } from "./components/workspace/ConnectionWorkspace";
 import { TransferQueuePanel } from "./components/transfers/TransferQueuePanel";
 import { SettingsModal } from "./components/settings/SettingsModal";
 import { TransferHistoryModal } from "./components/transfers/TransferHistoryModal";
 import { ToastContainer } from "./components/layout/ToastContainer";
+import { WhatsNewModal } from "./components/layout/WhatsNewModal";
 import { api } from "./lib/api";
 import { cn } from "./lib/cn";
-import { initSettingsEffects } from "./store/useSettingsStore";
+import { getAppVersion } from "./lib/updater";
+import { initSettingsEffects, useSettingsStore } from "./store/useSettingsStore";
+import { initWindowChrome } from "./lib/windowChrome";
 import { useOnboardingStore } from "./store/useOnboardingStore";
 import { useSitesStore } from "./store/useSitesStore";
 import { useTabsStore } from "./store/useTabsStore";
 import { useTransferStore } from "./store/useTransferStore";
 import { useUiStore } from "./store/useUiStore";
+import { useUpdateStore } from "./store/useUpdateStore";
+import { useWhatsNewStore } from "./store/useWhatsNewStore";
 
 export default function App() {
   const [appReady, setAppReady] = useState(false);
@@ -28,9 +33,11 @@ export default function App() {
   const settingsModalOpen = useUiStore((s) => s.settingsModalOpen);
   const historyModalOpen = useUiStore((s) => s.historyModalOpen);
   const onboardingCompleted = useOnboardingStore((s) => s.completed);
+  const [whatsNew, setWhatsNew] = useState<{ version: string; notes: string | null } | null>(null);
 
   useEffect(() => {
     initSettingsEffects();
+    void initWindowChrome();
     // The splash overlay never gates this - real init starts immediately and
     // runs underneath it; `appReady` only tells the splash when it's allowed
     // to close. Per-tab state (home dir, connections) is resolved by each
@@ -38,8 +45,31 @@ export default function App() {
     Promise.allSettled([loadSites(), initTransfers(), api.localHomeDir()]).then(() => setAppReady(true));
   }, [loadSites, initTransfers]);
 
+  useEffect(() => {
+    // Fires once, right as the splash closes - a silent background check,
+    // never blocking startup and never surfacing anything beyond the
+    // titlebar pill unless the user opens Settings > Updates themselves.
+    if (!showSplash && useSettingsStore.getState().autoCheckForUpdates) {
+      void useUpdateStore.getState().check({ silent: true });
+    }
+  }, [showSplash]);
+
+  useEffect(() => {
+    // Also fires once right as the splash closes - this is the version
+    // we're actually running right now, which only matches `pendingVersion`
+    // when that pending update's relaunch is what just happened.
+    if (showSplash) return;
+    void getAppVersion().then((appVersion) => {
+      if (!appVersion) return;
+      const { pendingVersion, pendingNotes, lastSeenVersion } = useWhatsNewStore.getState();
+      if (pendingVersion === appVersion && lastSeenVersion !== appVersion) {
+        setWhatsNew({ version: appVersion, notes: pendingNotes });
+      }
+    });
+  }, [showSplash]);
+
   return (
-    <div className="flex h-screen flex-col bg-surface-0 text-zinc-200">
+    <div className="flex h-screen flex-col text-zinc-200">
       {showSplash && <SplashScreen appReady={appReady} onExited={() => setShowSplash(false)} />}
 
       <AnimatePresence>
@@ -48,7 +78,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <TabBar />
+      <TitleBar />
 
       <div className="flex min-h-0 flex-1 flex-col">
         {tabs.map((tab) => (
@@ -64,6 +94,9 @@ export default function App() {
       <TransferHistoryModal open={historyModalOpen} onClose={() => useUiStore.getState().closeHistoryModal()} />
       <CommandPalette />
       <ToastContainer />
+      {whatsNew && (
+        <WhatsNewModal version={whatsNew.version} notes={whatsNew.notes} onClose={() => setWhatsNew(null)} />
+      )}
     </div>
   );
 }

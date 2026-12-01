@@ -1,7 +1,14 @@
+pub mod beta_update;
 pub mod browse;
 pub mod cloud_sync;
+pub mod config_export;
 pub mod connection;
+pub mod diagnostics;
 pub mod portable;
+pub mod quick_access;
+pub mod site_import;
 pub mod sites;
+pub mod ssh_keys;
 pub mod sync;
+pub mod terminal;
 pub mod transfer;

@@ -5,20 +5,59 @@ use state::AppState;
 use tauri::{Emitter, Manager};
 use trm_core::transfer::EngineEvent;
 
+/// `decorations: false` (custom titlebar) drops the native frame entirely on
+/// Windows, including the rounded corners + drop shadow Windows 11 normally
+/// gives every top-level window. DWM lets an app opt back into just the
+/// corner rounding via `DWMWA_WINDOW_CORNER_PREFERENCE` - purely cosmetic
+/// and safe to no-op if the call fails (older Windows, remote desktop, a
+/// quirky driver), so no error is ever surfaced for it. Windows 10 has no
+/// such attribute and silently ignores it, which matches the spec: it stays
+/// square there.
+#[cfg(target_os = "windows")]
+fn apply_rounded_corners(window: &tauri::WebviewWindow) {
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+
+    if let Ok(hwnd) = window.hwnd() {
+        let preference = DWMWCP_ROUND;
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &preference as *const _ as *const std::ffi::c_void,
+                std::mem::size_of_val(&preference) as u32,
+            );
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn apply_rounded_corners(_window: &tauri::WebviewWindow) {}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_os::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            if cfg!(debug_assertions) {
-                app.handle().plugin(
-                    tauri_plugin_log::Builder::default()
-                        .level(log::LevelFilter::Info)
-                        .build(),
-                )?;
+            if let Some(window) = app.get_webview_window("main") {
+                apply_rounded_corners(&window);
             }
+
+            // Always on, not just in debug builds - a user hitting a real
+            // bug in a release build is exactly who "Report a problem" (see
+            // commands::diagnostics) needs a log file from. Rotates once a
+            // file passes 5 MB, keeping the 5 most recent.
+            app.handle().plugin(
+                tauri_plugin_log::Builder::default()
+                    .level(log::LevelFilter::Info)
+                    .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(5))
+                    .max_file_size(5 * 1024 * 1024)
+                    .build(),
+            )?;
 
             // `AppState::new` builds the `TransferEngine`, which spawns its
             // background dispatcher via `tokio::spawn` and therefore needs
@@ -77,6 +116,7 @@ pub fn run() {
             });
 
             app.manage(state);
+            app.manage(commands::beta_update::BetaUpdateState::new());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -89,6 +129,14 @@ pub fn run() {
             commands::connection::ping_site,
             commands::portable::is_portable_mode,
             commands::portable::set_portable_mode,
+            commands::diagnostics::export_diagnostics,
+            commands::ssh_keys::list_ssh_keys,
+            commands::ssh_keys::generate_ssh_key,
+            commands::ssh_keys::import_ssh_key,
+            commands::ssh_keys::rename_ssh_key,
+            commands::ssh_keys::delete_ssh_key,
+            commands::quick_access::known_folders,
+            commands::quick_access::list_drives,
             commands::sync::diff_directories,
             commands::cloud_sync::cloud_sync_push,
             commands::cloud_sync::cloud_sync_pull,
@@ -100,8 +148,19 @@ pub fn run() {
             commands::browse::remote_remove_empty_dir,
             commands::browse::remote_rename,
             commands::browse::remote_chmod,
+            commands::browse::remote_chmod_recursive,
             commands::browse::remote_stat,
             commands::browse::quick_look_remote,
+            commands::browse::open_remote_in_external_editor,
+            commands::terminal::open_terminal,
+            commands::terminal::write_terminal,
+            commands::terminal::resize_terminal,
+            commands::terminal::close_terminal,
+            commands::site_import::import_sites_from_file,
+            commands::config_export::export_config,
+            commands::config_export::import_config,
+            commands::beta_update::check_beta_update,
+            commands::beta_update::download_and_install_beta_update,
             commands::browse::read_text_preview,
             commands::browse::write_text_file,
             commands::browse::quick_look_save_remote,
@@ -119,12 +178,14 @@ pub fn run() {
             commands::transfer::pause_transfer,
             commands::transfer::resume_transfer,
             commands::transfer::cancel_transfer,
+            commands::transfer::retry_transfer,
             commands::transfer::pause_all_transfers,
             commands::transfer::resume_all_transfers,
             commands::transfer::cancel_all_transfers,
             commands::transfer::reorder_transfer,
             commands::transfer::prioritize_transfer,
             commands::transfer::set_global_bandwidth_limit,
+            commands::transfer::set_max_concurrent_transfers,
             commands::transfer::set_transfer_bandwidth_limit,
         ])
         .run(tauri::generate_context!())

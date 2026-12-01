@@ -50,4 +50,10 @@ describe("migrateSettings", () => {
     const migrated = migrateSettings({ accentColor: "blue", language: "de" });
     expect(migrated.language).toBe("de");
   });
+
+  it("defaults a pre-v6 install's skipped version and update channel", () => {
+    const migrated = migrateSettings({ accentColor: "blue" });
+    expect(migrated.skippedUpdateVersion).toBeNull();
+    expect(migrated.updateChannel).toBe("stable");
+  });
 });

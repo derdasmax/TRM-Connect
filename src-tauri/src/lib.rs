@@ -116,6 +116,7 @@ pub fn run() {
             });
 
             app.manage(state);
+            app.manage(commands::beta_update::BetaUpdateState::new());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -158,6 +159,8 @@ pub fn run() {
             commands::site_import::import_sites_from_file,
             commands::config_export::export_config,
             commands::config_export::import_config,
+            commands::beta_update::check_beta_update,
+            commands::beta_update::download_and_install_beta_update,
             commands::browse::read_text_preview,
             commands::browse::write_text_file,
             commands::browse::quick_look_save_remote,

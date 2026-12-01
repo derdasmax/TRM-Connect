@@ -9,8 +9,10 @@ import { TransferQueuePanel } from "./components/transfers/TransferQueuePanel";
 import { SettingsModal } from "./components/settings/SettingsModal";
 import { TransferHistoryModal } from "./components/transfers/TransferHistoryModal";
 import { ToastContainer } from "./components/layout/ToastContainer";
+import { WhatsNewModal } from "./components/layout/WhatsNewModal";
 import { api } from "./lib/api";
 import { cn } from "./lib/cn";
+import { getAppVersion } from "./lib/updater";
 import { initSettingsEffects, useSettingsStore } from "./store/useSettingsStore";
 import { initWindowChrome } from "./lib/windowChrome";
 import { useOnboardingStore } from "./store/useOnboardingStore";
@@ -19,6 +21,7 @@ import { useTabsStore } from "./store/useTabsStore";
 import { useTransferStore } from "./store/useTransferStore";
 import { useUiStore } from "./store/useUiStore";
 import { useUpdateStore } from "./store/useUpdateStore";
+import { useWhatsNewStore } from "./store/useWhatsNewStore";
 
 export default function App() {
   const [appReady, setAppReady] = useState(false);
@@ -30,6 +33,7 @@ export default function App() {
   const settingsModalOpen = useUiStore((s) => s.settingsModalOpen);
   const historyModalOpen = useUiStore((s) => s.historyModalOpen);
   const onboardingCompleted = useOnboardingStore((s) => s.completed);
+  const [whatsNew, setWhatsNew] = useState<{ version: string; notes: string | null } | null>(null);
 
   useEffect(() => {
     initSettingsEffects();
@@ -48,6 +52,20 @@ export default function App() {
     if (!showSplash && useSettingsStore.getState().autoCheckForUpdates) {
       void useUpdateStore.getState().check({ silent: true });
     }
+  }, [showSplash]);
+
+  useEffect(() => {
+    // Also fires once right as the splash closes - this is the version
+    // we're actually running right now, which only matches `pendingVersion`
+    // when that pending update's relaunch is what just happened.
+    if (showSplash) return;
+    void getAppVersion().then((appVersion) => {
+      if (!appVersion) return;
+      const { pendingVersion, pendingNotes, lastSeenVersion } = useWhatsNewStore.getState();
+      if (pendingVersion === appVersion && lastSeenVersion !== appVersion) {
+        setWhatsNew({ version: appVersion, notes: pendingNotes });
+      }
+    });
   }, [showSplash]);
 
   return (
@@ -76,6 +94,9 @@ export default function App() {
       <TransferHistoryModal open={historyModalOpen} onClose={() => useUiStore.getState().closeHistoryModal()} />
       <CommandPalette />
       <ToastContainer />
+      {whatsNew && (
+        <WhatsNewModal version={whatsNew.version} notes={whatsNew.notes} onClose={() => setWhatsNew(null)} />
+      )}
     </div>
   );
 }

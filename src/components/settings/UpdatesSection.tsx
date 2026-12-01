@@ -1,18 +1,36 @@
-import { CheckCircle2, Download, Info, Loader2, RefreshCw, RotateCw, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Download, Info, Loader2, RefreshCw, RotateCw, SkipForward, TriangleAlert } from "lucide-react";
+import { useMemo } from "react";
 import { Button } from "../ui/Button";
-import { ToggleSwitch } from "../ui/Field";
+import { Select, ToggleSwitch } from "../ui/Field";
 import { useSettingsStore } from "../../store/useSettingsStore";
 import { useUpdateStore } from "../../store/useUpdateStore";
 import { isTauri } from "../../lib/api";
+import { formatBytes, formatDate } from "../../lib/format";
+import { renderMarkdownToHtml } from "../../lib/markdown";
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-3 font-display text-base font-semibold text-zinc-100">{children}</h3>;
 }
 
 export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
-  const { autoCheckForUpdates, setAutoCheckForUpdates } = useSettingsStore();
-  const { status, version, releaseNotes, downloadProgress, errorMessage, errorDetail, check, downloadAndInstall, relaunch } =
-    useUpdateStore();
+  const { autoCheckForUpdates, setAutoCheckForUpdates, updateChannel, setUpdateChannel } = useSettingsStore();
+  const {
+    status,
+    version,
+    releaseNotes,
+    releaseDate,
+    downloadProgress,
+    downloadSizeBytes,
+    errorMessage,
+    errorDetail,
+    check,
+    downloadAndInstall,
+    relaunch,
+    skipVersion,
+    installSkipped,
+  } = useUpdateStore();
+
+  const releaseNotesHtml = useMemo(() => (releaseNotes ? renderMarkdownToHtml(releaseNotes) : null), [releaseNotes]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -26,6 +44,7 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
             {status === "checking" && "Checking for updates…"}
             {status === "up-to-date" && "You're on the latest version."}
             {status === "available" && `Version ${version} is available.`}
+            {status === "skipped" && `Version ${version} is available, but you chose to skip it.`}
             {status === "downloading" && `Downloading version ${version}…`}
             {status === "ready" && "Update downloaded - restart to finish installing."}
             {status === "no-release" && (errorMessage ?? "No release has been published yet.")}
@@ -37,7 +56,7 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
             <Loader2 size={18} className="animate-spin text-accent-400" />
           ) : status === "up-to-date" ? (
             <CheckCircle2 size={18} className="text-emerald-400" />
-          ) : status === "no-release" ? (
+          ) : status === "no-release" || status === "skipped" ? (
             <Info size={18} className="text-zinc-400" />
           ) : status === "error" ? (
             <TriangleAlert size={18} className="text-red-400" />
@@ -64,13 +83,33 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
 
       {status === "available" && (
         <div className="flex flex-col gap-2 rounded-card border border-accent-900/40 bg-accent-950/20 px-4 py-3">
-          {releaseNotes && (
-            <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap text-[12px] text-accent-200">{releaseNotes}</pre>
+          {(releaseDate || downloadSizeBytes) && (
+            <div className="flex gap-3 text-[11px] text-accent-300/80">
+              {releaseDate && <span>{formatDate(releaseDate)}</span>}
+              {downloadSizeBytes != null && <span>{formatBytes(downloadSizeBytes)}</span>}
+            </div>
           )}
-          <Button variant="primary" onClick={() => void downloadAndInstall()} className="self-start">
-            <Download size={14} /> Download &amp; install
-          </Button>
+          {releaseNotesHtml && (
+            <div
+              className="release-notes max-h-40 overflow-y-auto text-[12px] text-accent-200"
+              dangerouslySetInnerHTML={{ __html: releaseNotesHtml }}
+            />
+          )}
+          <div className="flex gap-2">
+            <Button variant="primary" onClick={() => void downloadAndInstall()}>
+              <Download size={14} /> Download &amp; install
+            </Button>
+            <Button variant="ghost" onClick={skipVersion}>
+              <SkipForward size={14} /> Skip this version
+            </Button>
+          </div>
         </div>
+      )}
+
+      {status === "skipped" && (
+        <Button variant="secondary" onClick={installSkipped} className="self-start">
+          <Download size={14} /> Install anyway
+        </Button>
       )}
 
       {status === "downloading" && (
@@ -94,6 +133,24 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
           <div className="mt-0.5 text-[12px] text-zinc-500">Checks silently right after startup.</div>
         </div>
         <ToggleSwitch checked={autoCheckForUpdates} onChange={setAutoCheckForUpdates} />
+      </div>
+
+      <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] font-medium text-zinc-100">Update channel</div>
+          <div className="mt-0.5 text-[12px] text-zinc-500">
+            Beta also offers pre-releases, which may be less stable.
+          </div>
+        </div>
+        <Select
+          value={updateChannel}
+          options={[
+            { value: "stable", label: "Stable" },
+            { value: "beta", label: "Beta" },
+          ]}
+          onChange={setUpdateChannel}
+          className="w-28"
+        />
       </div>
     </div>
   );

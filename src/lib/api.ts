@@ -88,6 +88,10 @@ export const api = {
    *  (SFTP/SCP only). Output arrives as `terminal://data` events carrying
    *  `{ terminalId, data: number[] }`; `terminal://closed` fires once the
    *  shell ends. */
+  // -- Beta update channel (separate from the stable JS updater flow) --
+  checkBetaUpdate: () => invoke<{ id: string; version: string; body: string | null; date: string | null } | null>("check_beta_update"),
+  downloadAndInstallBetaUpdate: (id: string) => invoke<void>("download_and_install_beta_update", { id }),
+
   openTerminal: (connectionId: string, cols: number, rows: number) =>
     invoke<string>("open_terminal", { connectionId, cols, rows }),
   writeTerminal: (terminalId: string, data: Uint8Array) => invoke<void>("write_terminal", { terminalId, data: Array.from(data) }),

@@ -1,3 +1,4 @@
+pub mod beta_update;
 pub mod browse;
 pub mod cloud_sync;
 pub mod config_export;

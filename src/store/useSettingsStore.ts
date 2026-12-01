@@ -27,6 +27,13 @@ interface SettingsState {
   /** Editor binary path for "Open in external editor" on a remote file;
    *  empty string means "use the OS default program" for that file type. */
   externalEditorPath: string;
+  /** Set by "Skip this version" in Settings -> Updates; suppresses that
+   *  exact version from ever showing as available again, until a newer
+   *  one is published. */
+  skippedUpdateVersion: string | null;
+  /** "beta" also checks GitHub pre-releases (via a separate latest-beta.json
+   *  feed), not just stable releases. */
+  updateChannel: "stable" | "beta";
 
   quickAccessPins: QuickAccessPin[];
   quickAccessVisible: boolean;
@@ -46,6 +53,8 @@ interface SettingsState {
   setConfirmBeforeDelete: (v: boolean) => void;
   setAutoCheckForUpdates: (v: boolean) => void;
   setExternalEditorPath: (v: string) => void;
+  setSkippedUpdateVersion: (v: string | null) => void;
+  setUpdateChannel: (v: "stable" | "beta") => void;
 
   setQuickAccessPins: (pins: QuickAccessPin[]) => void;
   addQuickAccessPin: (pin: QuickAccessPin) => void;
@@ -73,6 +82,8 @@ export const useSettingsStore = create<SettingsState>()(
       confirmBeforeDelete: true,
       autoCheckForUpdates: true,
       externalEditorPath: "",
+      skippedUpdateVersion: null,
+      updateChannel: "stable",
 
       quickAccessPins: defaultQuickAccessPins(),
       quickAccessVisible: true,
@@ -91,6 +102,8 @@ export const useSettingsStore = create<SettingsState>()(
       setConfirmBeforeDelete: (confirmBeforeDelete) => set({ confirmBeforeDelete }),
       setAutoCheckForUpdates: (autoCheckForUpdates) => set({ autoCheckForUpdates }),
       setExternalEditorPath: (externalEditorPath) => set({ externalEditorPath }),
+      setSkippedUpdateVersion: (skippedUpdateVersion) => set({ skippedUpdateVersion }),
+      setUpdateChannel: (updateChannel) => set({ updateChannel }),
 
       setQuickAccessPins: (quickAccessPins) => set({ quickAccessPins }),
       addQuickAccessPin: (pin) => set((s) => ({ quickAccessPins: [...s.quickAccessPins, pin] })),
@@ -115,7 +128,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "trm-connect.settings",
-      version: 5,
+      version: 6,
       migrate: migrateSettings,
     },
   ),
@@ -131,6 +144,7 @@ export const useSettingsStore = create<SettingsState>()(
 // v3 -> v4: introduces the configurable external-editor path.
 // v4 -> v5: introduces the language setting - every existing install
 // defaults to "system" (same first-run behavior, just now explicit).
+// v5 -> v6: introduces skip-this-version and the update channel setting.
 // Exported (rather than inlined in the `persist` config above) so it can
 // be unit-tested directly against a fake pre-migration state, without
 // spinning up the whole store.
@@ -145,6 +159,8 @@ export function migrateSettings(persisted: unknown): SettingsState {
   if (state.quickAccessSidebarCollapsed === undefined) state.quickAccessSidebarCollapsed = false;
   if (state.externalEditorPath === undefined) state.externalEditorPath = "";
   if (!state.language) state.language = "system";
+  if (state.skippedUpdateVersion === undefined) state.skippedUpdateVersion = null;
+  if (!state.updateChannel) state.updateChannel = "stable";
   return state;
 }
 

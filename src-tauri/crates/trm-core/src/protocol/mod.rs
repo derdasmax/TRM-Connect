@@ -107,11 +107,19 @@ pub trait FileTransferClient: Send {
     /// `Err(Unsupported)` on protocols without a permissions model (FTP/FTPS).
     async fn chmod(&mut self, path: &str, mode: u32) -> Result<(), ProtocolError>;
 
+    /// `resume_offset` is 0 for a normal transfer. A nonzero value means
+    /// the caller has already verified that many bytes of this exact file
+    /// exist at the destination (from an earlier, interrupted attempt) and
+    /// the implementation should continue from there instead of starting
+    /// over - SFTP seeks both ends, FTP primes it via `REST`. SCP's
+    /// `scp`-command protocol has no such primitive and always restarts.
+    /// The returned total is the whole file's size, resumed bytes included.
     async fn download(
         &mut self,
         remote_path: &str,
         local_path: &Path,
         mode: TransferMode,
+        resume_offset: u64,
         control: &mut TransferControl,
     ) -> Result<u64, ProtocolError>;
 
@@ -120,6 +128,7 @@ pub trait FileTransferClient: Send {
         local_path: &Path,
         remote_path: &str,
         mode: TransferMode,
+        resume_offset: u64,
         control: &mut TransferControl,
     ) -> Result<u64, ProtocolError>;
 

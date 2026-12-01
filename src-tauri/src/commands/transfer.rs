@@ -110,6 +110,15 @@ pub async fn cancel_transfer(state: State<'_, AppState>, task_id: String) -> Res
     Ok(())
 }
 
+/// Re-queues a failed transfer. If the destination still holds exactly as
+/// many bytes as it had when the transfer failed, it continues from there
+/// (SFTP/FTP) instead of starting over; SCP always restarts.
+#[tauri::command]
+pub async fn retry_transfer(state: State<'_, AppState>, task_id: String) -> Result<(), String> {
+    state.transfer_engine.retry(&task_id);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn pause_all_transfers(state: State<'_, AppState>) -> Result<(), String> {
     state.transfer_engine.pause_all();

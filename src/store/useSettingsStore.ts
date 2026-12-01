@@ -103,27 +103,32 @@ export const useSettingsStore = create<SettingsState>()(
     {
       name: "trm-connect.settings",
       version: 3,
-      // v1 -> v2: the default accent moved from a generic violet to Windows
-      // Blue (#0078d4) for the Fluent/Win11 redesign. Only installs that
-      // never touched the setting (still sitting on the old "violet"
-      // default) get carried forward - a deliberate pick of violet is just
-      // a regular accent choice and stays untouched by a version bump.
-      // v2 -> v3: introduces the Quick Access bar - every existing install
-      // gets seeded with the same default pin set a first-run install would get.
-      migrate: (persisted) => {
-        const state = persisted as SettingsState;
-        if (state.accentColor === "violet") state.accentColor = "blue";
-        if (!state.quickAccessPins) state.quickAccessPins = defaultQuickAccessPins();
-        if (state.quickAccessVisible === undefined) state.quickAccessVisible = true;
-        if (!state.quickAccessPosition) state.quickAccessPosition = "top";
-        if (state.quickAccessShowLabels === undefined) state.quickAccessShowLabels = true;
-        if (!state.quickAccessSidebarWidth) state.quickAccessSidebarWidth = 220;
-        if (state.quickAccessSidebarCollapsed === undefined) state.quickAccessSidebarCollapsed = false;
-        return state;
-      },
+      migrate: migrateSettings,
     },
   ),
 );
+
+// v1 -> v2: the default accent moved from a generic violet to Windows Blue
+// (#0078d4) for the Fluent/Win11 redesign. Only installs that never touched
+// the setting (still sitting on the old "violet" default) get carried
+// forward - a deliberate pick of violet is just a regular accent choice
+// and stays untouched by a version bump.
+// v2 -> v3: introduces the Quick Access bar - every existing install gets
+// seeded with the same default pin set a first-run install would get.
+// Exported (rather than inlined in the `persist` config above) so it can
+// be unit-tested directly against a fake pre-migration state, without
+// spinning up the whole store.
+export function migrateSettings(persisted: unknown): SettingsState {
+  const state = persisted as SettingsState;
+  if (state.accentColor === "violet") state.accentColor = "blue";
+  if (!state.quickAccessPins) state.quickAccessPins = defaultQuickAccessPins();
+  if (state.quickAccessVisible === undefined) state.quickAccessVisible = true;
+  if (!state.quickAccessPosition) state.quickAccessPosition = "top";
+  if (state.quickAccessShowLabels === undefined) state.quickAccessShowLabels = true;
+  if (!state.quickAccessSidebarWidth) state.quickAccessSidebarWidth = 220;
+  if (state.quickAccessSidebarCollapsed === undefined) state.quickAccessSidebarCollapsed = false;
+  return state;
+}
 
 function applyTheme(theme: ThemeMode) {
   const root = document.documentElement;

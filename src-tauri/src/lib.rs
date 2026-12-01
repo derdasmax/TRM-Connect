@@ -47,13 +47,17 @@ pub fn run() {
                 apply_rounded_corners(&window);
             }
 
-            if cfg!(debug_assertions) {
-                app.handle().plugin(
-                    tauri_plugin_log::Builder::default()
-                        .level(log::LevelFilter::Info)
-                        .build(),
-                )?;
-            }
+            // Always on, not just in debug builds - a user hitting a real
+            // bug in a release build is exactly who "Report a problem" (see
+            // commands::diagnostics) needs a log file from. Rotates once a
+            // file passes 5 MB, keeping the 5 most recent.
+            app.handle().plugin(
+                tauri_plugin_log::Builder::default()
+                    .level(log::LevelFilter::Info)
+                    .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(5))
+                    .max_file_size(5 * 1024 * 1024)
+                    .build(),
+            )?;
 
             // `AppState::new` builds the `TransferEngine`, which spawns its
             // background dispatcher via `tokio::spawn` and therefore needs
@@ -124,6 +128,7 @@ pub fn run() {
             commands::connection::ping_site,
             commands::portable::is_portable_mode,
             commands::portable::set_portable_mode,
+            commands::diagnostics::export_diagnostics,
             commands::quick_access::known_folders,
             commands::quick_access::list_drives,
             commands::sync::diff_directories,
@@ -156,6 +161,7 @@ pub fn run() {
             commands::transfer::pause_transfer,
             commands::transfer::resume_transfer,
             commands::transfer::cancel_transfer,
+            commands::transfer::retry_transfer,
             commands::transfer::pause_all_transfers,
             commands::transfer::resume_all_transfers,
             commands::transfer::cancel_all_transfers,

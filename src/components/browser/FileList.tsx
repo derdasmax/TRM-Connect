@@ -322,6 +322,7 @@ export function FileList({
                 if (!pane.selection.has(entry.path)) pane.toggleSelect(entry.path, false);
                 onContextMenu(entry, e.clientX, e.clientY);
               }}
+              title={entry.is_symlink && entry.symlink_target ? `${entry.name} → ${entry.symlink_target}` : undefined}
             >
               <Icon size={15} className={cn("shrink-0 transition-transform group-hover:scale-110", colorClass)} />
               <span className="min-w-0 flex-1 truncate">{entry.name}</span>
@@ -340,7 +341,7 @@ export function FileList({
 
         {marqueeRect && movedRef.current && (
           <div
-            className="pointer-events-none absolute z-10 __CHECKBOX_RADIUS__ border border-accent-400 bg-accent-500/15 shadow-[0_0_0_1px_rgba(139,92,246,0.15)] transition-[opacity] duration-75"
+            className="pointer-events-none absolute z-10 rounded-control border border-accent-400 bg-accent-500/15 shadow-[0_0_0_1px_rgba(139,92,246,0.15)] transition-[opacity] duration-75"
             style={{
               top: marqueeRect.top,
               left: marqueeRect.left,

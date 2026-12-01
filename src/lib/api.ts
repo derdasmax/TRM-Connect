@@ -33,6 +33,11 @@ export const api = {
    *  a successful call ends with the process restarting. */
   setPortableMode: (enabled: boolean) => invoke<void>("set_portable_mode", { enabled }),
 
+  // -- Diagnostics -----------------------------------------------------
+  /** Zips the rotating log files + sanitized system info (no hosts, users
+   *  or passwords) to `destination` for the user to attach to a bug report. */
+  exportDiagnostics: (destination: string) => invoke<void>("export_diagnostics", { destination }),
+
   // -- Quick access ----------------------------------------------------
   knownFolders: () => invoke<KnownFolders>("known_folders"),
   /** Windows-only; resolves to an empty list on every other platform. */
@@ -103,6 +108,10 @@ export const api = {
   pauseTransfer: (taskId: string) => invoke<void>("pause_transfer", { taskId }),
   resumeTransfer: (taskId: string) => invoke<void>("resume_transfer", { taskId }),
   cancelTransfer: (taskId: string) => invoke<void>("cancel_transfer", { taskId }),
+  /** Re-queues a failed transfer; continues from where it left off when the
+   *  destination still holds exactly that many bytes (SFTP/FTP), otherwise
+   *  restarts it from scratch. */
+  retryTransfer: (taskId: string) => invoke<void>("retry_transfer", { taskId }),
   pauseAllTransfers: () => invoke<void>("pause_all_transfers"),
   resumeAllTransfers: () => invoke<void>("resume_all_transfers"),
   cancelAllTransfers: () => invoke<void>("cancel_all_transfers"),

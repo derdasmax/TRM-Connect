@@ -149,7 +149,7 @@ pub async fn quick_look_remote(
     };
 
     client
-        .download(&path, &dest, TransferMode::Auto, &mut control)
+        .download(&path, &dest, TransferMode::Auto, 0, &mut control)
         .await
         .map_err(|e| e.to_string())?;
 
@@ -189,7 +189,7 @@ pub async fn quick_look_save_remote(
     };
 
     client
-        .upload(&PathBuf::from(&local_path), &remote_path, TransferMode::Auto, &mut control)
+        .upload(&PathBuf::from(&local_path), &remote_path, TransferMode::Auto, 0, &mut control)
         .await
         .map_err(|e| e.to_string())?;
     Ok(())

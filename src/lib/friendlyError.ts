@@ -1,8 +1,45 @@
+/** Windows Win32 error codes that show up as `(os error N)` in a Rust
+ *  `io::Error`'s `Display` output. Matching on the number (rather than the
+ *  OS's own error text) is what makes this work on a German Windows install
+ *  too - `FormatMessage` renders that text in the OS language, so an
+ *  English substring match would silently fail there even though this app
+ *  itself ships in German. The target platform is Windows, so these take
+ *  priority over the English-text fallbacks below. */
+const WINDOWS_ERROR_CODES: Record<number, string> = {
+  5: "Permission denied. You may not have access to this file or folder.",
+  32: "The file is in use by another program. Close whatever has it open and try again.",
+  33: "The file is locked by another program right now. Try again in a moment.",
+  80: "A file or folder with that name already exists.",
+  183: "A file or folder with that name already exists.",
+  2: "The file or folder no longer exists at that location.",
+  3: "The file or folder no longer exists at that location.",
+  112: "There isn't enough disk space to complete this.",
+  206: "That path is too long for Windows to handle (over 260 characters). Try a shorter folder name or path.",
+};
+
+/** The same, for the handful of POSIX errno values relevant on macOS/Linux
+ *  (useful when developing/testing off Windows) - numerically distinct from
+ *  the Win32 codes above, so both tables can be tried without ambiguity. */
+const POSIX_ERRNO_CODES: Record<number, string> = {
+  13: "Permission denied. You may not have access to this file or folder.",
+  16: "The file is in use by another program. Close whatever has it open and try again.",
+  28: "There isn't enough disk space to complete this.",
+  36: "That path is too long for the filesystem to handle. Try a shorter folder name or path.",
+  17: "A file or folder with that name already exists.",
+};
+
 /** Maps a raw (often technical) error string to a short, plain-language
  *  message. The raw string is always kept alongside it so the user can
  *  still see the full detail on demand - this never discards information,
  *  it just leads with something a non-technical user can act on. */
 export function friendlyMessage(raw: string): string {
+  const codeMatch = raw.match(/\(os error (\d+)\)/i);
+  if (codeMatch) {
+    const code = Number(codeMatch[1]);
+    const mapped = WINDOWS_ERROR_CODES[code] ?? POSIX_ERRNO_CODES[code];
+    if (mapped) return mapped;
+  }
+
   const s = raw.toLowerCase();
   if (s.includes("authentication failed") || s.includes("rejected the supplied credentials")) {
     return "Login failed. Check the username and password (or key) and try again.";
@@ -22,7 +59,10 @@ export function friendlyMessage(raw: string): string {
   if (s.includes("no such file or directory") || s.includes("not found")) {
     return "The file or folder no longer exists at that location.";
   }
-  if (s.includes("permission denied")) {
+  if (s.includes("being used by another process") || s.includes("sharing violation") || s.includes("resource busy")) {
+    return "The file is in use by another program. Close whatever has it open and try again.";
+  }
+  if (s.includes("permission denied") || s.includes("access is denied")) {
     return "Permission denied. You may not have access to this file or folder.";
   }
   if (s.includes("already exists")) {
@@ -30,6 +70,9 @@ export function friendlyMessage(raw: string): string {
   }
   if (s.includes("disk") && (s.includes("full") || s.includes("space"))) {
     return "There isn't enough disk space to complete this.";
+  }
+  if (s.includes("too long") && (s.includes("path") || s.includes("filename") || s.includes("name"))) {
+    return "That path is too long (Windows has a roughly 260-character limit). Try a shorter folder name or path.";
   }
   if (s.includes("not supported by this protocol")) {
     return "This action isn't supported by the current protocol.";

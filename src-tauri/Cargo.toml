@@ -44,6 +44,10 @@ tokio-util = "0.7.19"
 # "%USERPROFILE%\Desktop".
 dirs = "6"
 
+# "Report a problem" (Settings -> Storage) zips the log files + sanitized
+# system info for the user to attach to a bug report.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
 # Matches the exact `windows` version tauri itself pins, so there's a single
 # resolved copy in the dependency graph and `window.hwnd()` (which returns
 # tauri's own re-export of `windows::Win32::Foundation::HWND`) is usable

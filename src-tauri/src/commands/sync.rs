@@ -75,6 +75,13 @@ pub async fn diff_directories(
         walk_remote(client.as_mut(), &remote_root).await?
     };
 
+    Ok(diff_maps(&local_map, &remote_map))
+}
+
+/// The actual comparison, pulled out of `diff_directories` so it can be
+/// unit-tested against plain `DirEntry` fixtures instead of a live local
+/// tree and remote connection.
+fn diff_maps(local_map: &HashMap<String, DirEntry>, remote_map: &HashMap<String, DirEntry>) -> SyncDiffResult {
     let mut keys: BTreeSet<String> = local_map.keys().cloned().collect();
     keys.extend(remote_map.keys().cloned());
 
@@ -127,7 +134,7 @@ pub async fn diff_directories(
     }
 
     entries.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
-    Ok(SyncDiffResult { entries, same_count })
+    SyncDiffResult { entries, same_count }
 }
 
 async fn walk_local(root: &Path) -> Result<HashMap<String, DirEntry>, String> {
@@ -177,4 +184,105 @@ async fn walk_remote(
 fn relative_path(root: &str, full: &str) -> String {
     let trimmed = full.strip_prefix(root).unwrap_or(full);
     trimmed.trim_start_matches(['/', '\\']).replace('\\', "/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(is_dir: bool, size: u64) -> DirEntry {
+        DirEntry {
+            name: "x".into(),
+            path: "/x".into(),
+            is_dir,
+            is_symlink: false,
+            symlink_target: None,
+            size,
+            modified: None,
+            permissions: None,
+            owner: None,
+            group: None,
+        }
+    }
+
+    #[test]
+    fn relative_path_strips_root_and_normalizes_separators() {
+        assert_eq!(relative_path("/home/user/site", "/home/user/site/sub/a.txt"), "sub/a.txt");
+        assert_eq!(relative_path("C:\\sync", "C:\\sync\\sub\\a.txt"), "sub/a.txt");
+        assert_eq!(relative_path("/home/user/site", "/home/user/site"), "");
+    }
+
+    #[test]
+    fn file_only_on_one_side_is_local_only_or_remote_only() {
+        let local = HashMap::from([("a.txt".to_string(), entry(false, 10))]);
+        let remote = HashMap::from([("b.txt".to_string(), entry(false, 20))]);
+        let result = diff_maps(&local, &remote);
+
+        assert_eq!(result.same_count, 0);
+        assert_eq!(result.entries.len(), 2);
+        let a = result.entries.iter().find(|e| e.relative_path == "a.txt").unwrap();
+        assert!(matches!(a.status, SyncStatus::LocalOnly));
+        assert_eq!(a.local_size, Some(10));
+        assert_eq!(a.remote_size, None);
+        let b = result.entries.iter().find(|e| e.relative_path == "b.txt").unwrap();
+        assert!(matches!(b.status, SyncStatus::RemoteOnly));
+        assert_eq!(b.remote_size, Some(20));
+    }
+
+    #[test]
+    fn same_size_file_on_both_sides_counts_as_same_not_an_entry() {
+        let local = HashMap::from([("a.txt".to_string(), entry(false, 42))]);
+        let remote = HashMap::from([("a.txt".to_string(), entry(false, 42))]);
+        let result = diff_maps(&local, &remote);
+
+        assert_eq!(result.same_count, 1);
+        assert!(result.entries.is_empty());
+    }
+
+    #[test]
+    fn differing_size_is_reported_as_differs() {
+        let local = HashMap::from([("a.txt".to_string(), entry(false, 42))]);
+        let remote = HashMap::from([("a.txt".to_string(), entry(false, 99))]);
+        let result = diff_maps(&local, &remote);
+
+        assert_eq!(result.same_count, 0);
+        assert_eq!(result.entries.len(), 1);
+        assert!(matches!(result.entries[0].status, SyncStatus::Differs));
+    }
+
+    #[test]
+    fn a_folder_matched_on_both_sides_is_skipped_entirely() {
+        // Not "same" (same_count is only for files whose content might
+        // match) and not an entry either - there's nothing actionable
+        // about the folder itself, only about what's inside it.
+        let local = HashMap::from([("sub".to_string(), entry(true, 0))]);
+        let remote = HashMap::from([("sub".to_string(), entry(true, 0))]);
+        let result = diff_maps(&local, &remote);
+
+        assert_eq!(result.same_count, 0);
+        assert!(result.entries.is_empty());
+    }
+
+    #[test]
+    fn a_file_on_one_side_and_a_folder_of_the_same_name_on_the_other_differs() {
+        let local = HashMap::from([("thing".to_string(), entry(false, 5))]);
+        let remote = HashMap::from([("thing".to_string(), entry(true, 0))]);
+        let result = diff_maps(&local, &remote);
+
+        assert_eq!(result.entries.len(), 1);
+        assert!(matches!(result.entries[0].status, SyncStatus::Differs));
+    }
+
+    #[test]
+    fn entries_come_back_sorted_by_path() {
+        let local = HashMap::from([
+            ("z.txt".to_string(), entry(false, 1)),
+            ("a.txt".to_string(), entry(false, 2)),
+        ]);
+        let remote = HashMap::new();
+        let result = diff_maps(&local, &remote);
+
+        let paths: Vec<_> = result.entries.iter().map(|e| e.relative_path.as_str()).collect();
+        assert_eq!(paths, vec!["a.txt", "z.txt"]);
+    }
 }

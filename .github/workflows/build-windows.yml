@@ -15,7 +15,42 @@ on:
         default: false
 
 jobs:
+  test:
+    # Windows, not Ubuntu, so `#[cfg(windows)]` code (DWM corner rounding,
+    # drive enumeration) actually gets compiled and exercised here too,
+    # not just skipped the way it is in this project's Linux dev sandbox.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Frontend unit tests
+        run: npm run test
+
+      - name: Rust unit tests
+        run: cargo test --workspace --manifest-path src-tauri/Cargo.toml
+
   build:
+    needs: test
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

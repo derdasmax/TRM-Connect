@@ -4,6 +4,7 @@ import {
   History,
   Pause,
   Play,
+  RotateCw,
   Square,
   X,
   ArrowDownToLine,
@@ -90,7 +91,7 @@ function BandwidthInput({ task }: { task: TransferTask }) {
 }
 
 function TaskRow({ task, draggable }: { task: TransferTask; draggable?: boolean }) {
-  const { pause, resume, cancel, prioritizeQueued } = useTransferStore();
+  const { pause, resume, cancel, retry, prioritizeQueued } = useTransferStore();
   const extra = useTransferStore((s) => s.progressExtra[task.id]);
   const pct = task.total_bytes > 0 ? Math.min(100, (task.transferred_bytes / task.total_bytes) * 100) : 0;
   const name = (task.direction === "upload" ? task.remote_path : task.local_path).split(/[/\\]/).pop();
@@ -127,6 +128,11 @@ function TaskRow({ task, draggable }: { task: TransferTask; draggable?: boolean 
           {(task.status === "running" || task.status === "paused" || task.status === "queued") && (
             <IconButton title="Cancel" onClick={() => cancel(task.id)}>
               <Square size={12} />
+            </IconButton>
+          )}
+          {task.status === "failed" && (
+            <IconButton title="Retry (resumes from where it left off, if possible)" onClick={() => retry(task.id)}>
+              <RotateCw size={12} />
             </IconButton>
           )}
         </div>

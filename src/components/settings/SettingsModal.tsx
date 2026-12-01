@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
+import { save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import {
   ArrowLeftRight,
+  Bug,
   Check,
   Compass,
   Download,
@@ -112,6 +114,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const [portable, setPortable] = useState<boolean | null>(null);
   const [switchingPortable, setSwitchingPortable] = useState(false);
   const [appVersion, setAppVersion] = useState<string | null>(null);
+  const [exportingDiagnostics, setExportingDiagnostics] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -133,6 +136,28 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
         title: "Couldn't switch storage mode",
         message: friendlyMessage(String(e)),
       });
+    }
+  }
+
+  async function exportDiagnostics() {
+    if (exportingDiagnostics) return;
+    const destination = await saveFileDialog({
+      defaultPath: "trm-connect-diagnostics.zip",
+      filters: [{ name: "Zip", extensions: ["zip"] }],
+    });
+    if (!destination) return;
+    setExportingDiagnostics(true);
+    try {
+      await api.exportDiagnostics(destination);
+      useToastStore.getState().push({ kind: "success", title: "Diagnostics exported", message: destination });
+    } catch (e) {
+      useToastStore.getState().push({
+        kind: "error",
+        title: "Couldn't export diagnostics",
+        message: friendlyMessage(String(e)),
+      });
+    } finally {
+      setExportingDiagnostics(false);
     }
   }
 
@@ -288,6 +313,18 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               ) : (
                 <p className="text-[13px] text-zinc-500">Portable mode is only available in the desktop app.</p>
               )}
+
+              <SettingsCard
+                icon={Bug}
+                title="Report a problem"
+                description="Saves a .zip with the app's log files and basic system info (no hosts, usernames or passwords) to attach to a bug report."
+                control={
+                  <Button variant="secondary" onClick={() => void exportDiagnostics()} disabled={exportingDiagnostics}>
+                    {exportingDiagnostics ? <Loader2 size={14} className="animate-spin" /> : <Bug size={14} />}
+                    Export…
+                  </Button>
+                }
+              />
             </div>
           )}
 

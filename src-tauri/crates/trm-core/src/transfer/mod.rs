@@ -58,6 +58,10 @@ struct EngineInner {
     events_tx: broadcast::Sender<EngineEvent>,
     handles: Mutex<HashMap<String, JobHandle>>,
     tasks: Mutex<HashMap<String, TransferTask>>,
+    /// The profile each task was queued with, kept around (even for a
+    /// finished task) purely so `retry` can re-queue a failed one without
+    /// the caller having to supply it again.
+    profiles: Mutex<HashMap<String, SiteProfile>>,
     global_limiter: Arc<RateLimiter>,
 }
 
@@ -75,6 +79,7 @@ impl TransferEngine {
             events_tx,
             handles: Mutex::new(HashMap::new()),
             tasks: Mutex::new(HashMap::new()),
+            profiles: Mutex::new(HashMap::new()),
             global_limiter: RateLimiter::new(0),
         });
         tokio::spawn(run_dispatcher(inner.clone()));
@@ -112,6 +117,40 @@ impl TransferEngine {
             .unwrap()
             .insert(task.id.clone(), JobHandle { cancel, pause_tx, limiter });
         self.inner.tasks.lock().unwrap().insert(task.id.clone(), task.clone());
+        self.inner.profiles.lock().unwrap().insert(task.id.clone(), profile.clone());
+
+        self.inner.queue.lock().unwrap().push_back(QueuedJob { task, profile });
+        self.inner.notify.notify_one();
+        let _ = self.inner.events_tx.send(EngineEvent::QueueReordered);
+    }
+
+    /// Re-queues a failed task from wherever it left off: `execute_transfer`
+    /// sees its still-nonzero `transferred_bytes` and treats that as a
+    /// resume point (after verifying the partial data is really there).
+    /// A no-op if the task isn't actually in the `Failed` state, doesn't
+    /// exist, or (rare - the connection it was queued under has since
+    /// fully disconnected) has no stored profile to reconnect with.
+    pub fn retry(&self, task_id: &str) {
+        let Some(profile) = self.inner.profiles.lock().unwrap().get(task_id).cloned() else { return };
+        let task = {
+            let mut tasks = self.inner.tasks.lock().unwrap();
+            let Some(task) = tasks.get_mut(task_id) else { return };
+            if task.status != TransferStatus::Failed {
+                return;
+            }
+            task.status = TransferStatus::Queued;
+            task.error = None;
+            task.clone()
+        };
+
+        let cancel = CancellationToken::new();
+        let (pause_tx, _) = watch::channel(false);
+        let limiter = RateLimiter::new(task.speed_limit_bps);
+        self.inner
+            .handles
+            .lock()
+            .unwrap()
+            .insert(task_id.to_string(), JobHandle { cancel, pause_tx, limiter });
 
         self.inner.queue.lock().unwrap().push_back(QueuedJob { task, profile });
         self.inner.notify.notify_one();
@@ -316,6 +355,28 @@ async fn execute_transfer(
         }
     };
 
+    // A retried task keeps its last known `transferred_bytes` - but only
+    // trust it as a resume point once the destination is checked and
+    // really does hold exactly that many bytes already. Anything else
+    // (the file was touched, deleted, replaced) falls back to 0, i.e. a
+    // full restart, which is always safe.
+    let resume_offset: u64 = if task.transferred_bytes > 0 {
+        let destination_matches = match task.direction {
+            TransferDirection::Download => tokio::fs::metadata(&task.local_path)
+                .await
+                .map(|m| m.len() == task.transferred_bytes)
+                .unwrap_or(false),
+            TransferDirection::Upload => client
+                .stat(&task.remote_path)
+                .await
+                .map(|e| e.size == task.transferred_bytes)
+                .unwrap_or(false),
+        };
+        if destination_matches { task.transferred_bytes } else { 0 }
+    } else {
+        0
+    };
+
     let (progress_tx, mut progress_rx) = mpsc::unbounded_channel::<u64>();
     let mut control = TransferControl {
         cancel: cancel.clone(),
@@ -330,7 +391,9 @@ async fn execute_transfer(
     let inner = engine.inner.clone();
     let progress_forwarder = tokio::spawn(async move {
         let start = Instant::now();
-        let mut last_bytes = 0u64;
+        // Seeded with the resume point so a resumed transfer's first tick
+        // doesn't register as one giant instantaneous burst of "speed".
+        let mut last_bytes = resume_offset;
         let mut last_time = start;
         while let Some(bytes) = progress_rx.recv().await {
             let now = Instant::now();
@@ -361,10 +424,10 @@ async fn execute_transfer(
     let local_path = PathBuf::from(&task.local_path);
     let result = match task.direction {
         TransferDirection::Download => {
-            client.download(&task.remote_path, &local_path, task.mode, &mut control).await
+            client.download(&task.remote_path, &local_path, task.mode, resume_offset, &mut control).await
         }
         TransferDirection::Upload => {
-            client.upload(&local_path, &task.remote_path, task.mode, &mut control).await
+            client.upload(&local_path, &task.remote_path, task.mode, resume_offset, &mut control).await
         }
     };
 

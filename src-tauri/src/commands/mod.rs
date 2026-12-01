@@ -1,6 +1,7 @@
 pub mod browse;
 pub mod cloud_sync;
 pub mod connection;
+pub mod diagnostics;
 pub mod portable;
 pub mod quick_access;
 pub mod sites;

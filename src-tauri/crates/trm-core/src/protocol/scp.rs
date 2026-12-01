@@ -208,6 +208,11 @@ impl FileTransferClient for ScpClient {
         remote_path: &str,
         local_path: &Path,
         _mode: TransferMode,
+        // The classic `scp` protocol this shells out to has no seek/offset
+        // primitive - it's one continuous stream from the start of the
+        // file, so a retry always restarts the whole file. SFTP is the
+        // protocol to use when resume matters.
+        _resume_offset: u64,
         control: &mut TransferControl,
     ) -> Result<u64, ProtocolError> {
         let mut channel = self
@@ -294,6 +299,7 @@ impl FileTransferClient for ScpClient {
         local_path: &Path,
         remote_path: &str,
         _mode: TransferMode,
+        _resume_offset: u64,
         control: &mut TransferControl,
     ) -> Result<u64, ProtocolError> {
         let metadata = tokio::fs::metadata(local_path).await?;

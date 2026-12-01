@@ -6,6 +6,7 @@ import { isTypingTarget } from "../../lib/dom";
 import { iconForEntry } from "../../lib/fileIcons";
 import type { DirEntry } from "../../lib/types";
 import type { PaneController } from "../../hooks/usePane";
+import { useFileDragStore } from "../../store/useFileDragStore";
 
 const ROW_HEIGHT = 30;
 /** Distance from the top/bottom edge, in px, at which auto-scroll kicks in during a drag. */
@@ -78,6 +79,20 @@ export function FileList({
   const dragRef = useRef<DragState | null>(null);
   const rafRef = useRef<number | null>(null);
   const movedRef = useRef(false);
+
+  // Pointer-based (not HTML5 draggable) drag of the current selection onto the
+  // opposite pane, for a transfer - HTML5 drag events never fire while Tauri's
+  // `dragDropEnabled` is on, since that setting disables the webview's native
+  // HTML5 DnD API in favor of real OS file drops.
+  const itemDragRef = useRef<{
+    startRawX: number;
+    startRawY: number;
+    moved: boolean;
+    paths: string[];
+    name: string;
+    count: number;
+    totalSize: number;
+  } | null>(null);
 
   const applyDragSelection = useCallback(
     (curContentY: number) => {
@@ -201,18 +216,41 @@ export function FileList({
   useEffect(() => {
     function onMouseMove(e: MouseEvent) {
       const drag = dragRef.current;
-      if (!drag) return;
-      if (!movedRef.current) {
-        const dx = e.clientX - drag.startRawX;
-        const dy = e.clientY - drag.startRawY;
-        if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
-        movedRef.current = true;
+      if (drag) {
+        if (!movedRef.current) {
+          const dx = e.clientX - drag.startRawX;
+          const dy = e.clientY - drag.startRawY;
+          if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+          movedRef.current = true;
+        }
+        drag.lastClientX = e.clientX;
+        drag.lastClientY = e.clientY;
+        return;
       }
-      drag.lastClientX = e.clientX;
-      drag.lastClientY = e.clientY;
+
+      const itemDrag = itemDragRef.current;
+      if (!itemDrag) return;
+      if (!itemDrag.moved) {
+        const dx = e.clientX - itemDrag.startRawX;
+        const dy = e.clientY - itemDrag.startRawY;
+        if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+        itemDrag.moved = true;
+        useFileDragStore.getState().begin({
+          source: pane.kind,
+          paths: itemDrag.paths,
+          name: itemDrag.name,
+          count: itemDrag.count,
+          totalSize: itemDrag.totalSize,
+          x: e.clientX,
+          y: e.clientY,
+        });
+      } else {
+        useFileDragStore.getState().move(e.clientX, e.clientY, useFileDragStore.getState().drag?.armed ?? false);
+      }
     }
     function onMouseUp() {
       stopDrag();
+      itemDragRef.current = null;
     }
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", onMouseUp);
@@ -220,7 +258,31 @@ export function FileList({
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
     };
-  }, [stopDrag]);
+  }, [stopDrag, pane.kind]);
+
+  const beginItemDrag = useCallback(
+    (e: ReactMouseEvent, entry: DirEntry) => {
+      if (e.button !== 0) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (!pane.selection.has(entry.path)) {
+        pane.toggleSelect(entry.path, false);
+        lastClickedRef.current = entry.path;
+      }
+      const selected = pane.selection.has(entry.path) ? pane.selection : new Set([entry.path]);
+      const dragEntries = pane.entries.filter((en) => selected.has(en.path) && !en.is_dir);
+      if (dragEntries.length === 0) return;
+      itemDragRef.current = {
+        startRawX: e.clientX,
+        startRawY: e.clientY,
+        moved: false,
+        paths: dragEntries.map((en) => en.path),
+        name: dragEntries.length === 1 ? dragEntries[0].name : `${dragEntries.length} Dateien`,
+        count: dragEntries.length,
+        totalSize: dragEntries.reduce((sum, en) => sum + en.size, 0),
+      };
+    },
+    [pane],
+  );
 
   const beginDrag = useCallback(
     (e: ReactMouseEvent) => {
@@ -309,6 +371,7 @@ export function FileList({
                 "group flex select-none items-center gap-2 rounded-control px-2 text-[13px] text-zinc-300",
                 selected ? "bg-accent-600/25 text-zinc-100" : "hover:bg-surface-2",
               )}
+              onMouseDown={(e) => beginItemDrag(e, entry)}
               onClick={(e) => {
                 if (e.shiftKey && lastClickedRef.current) pane.selectRange(lastClickedRef.current, entry.path);
                 else pane.toggleSelect(entry.path, e.metaKey || e.ctrlKey);

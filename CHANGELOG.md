@@ -55,6 +55,11 @@ built before that point.
 - Automated tests: Vitest for the Zustand stores and `lib` functions,
   Rust unit tests for `trm-core`'s path logic, sync diff and symlink
   handling - both now run in CI.
+- Drag a file (or a multi-selection) from either pane and drop it onto
+  the other to upload/download it, the same way dragging in from
+  Windows Explorer already worked - implemented with pointer events
+  rather than HTML5 drag-and-drop, since Tauri's native-file-drop
+  support disables the webview's own HTML5 drag API.
 
 ### Fixed
 - A directory symlink was shown (and opened) as a plain folder, losing
@@ -202,6 +207,12 @@ alles, was bis zu diesem Zeitpunkt gebaut wurde.
 - Automatisierte Tests: Vitest für die Zustand-Stores und
   lib-Funktionen, Rust-Unit-Tests für die Pfadlogik, den Sync-Diff und
   die Symlink-Behandlung von `trm-core` - beide laufen jetzt in der CI.
+- Eine Datei (oder eine Mehrfachauswahl) aus einem Fenster in das andere
+  ziehen und dort ablegen, um sie hoch- bzw. herunterzuladen - genau wie
+  es für das Ziehen aus dem Windows Explorer bereits funktionierte;
+  umgesetzt mit Zeigerereignissen statt mit HTML5-Drag-and-Drop, da
+  Tauris native Dateiablage-Unterstützung die eigene HTML5-Drag-API der
+  Webview deaktiviert.
 
 ### Behoben
 - Ein Ordner-Symlink wurde wie ein gewöhnlicher Ordner angezeigt (und

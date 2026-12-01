@@ -7,6 +7,7 @@ import { TopBar } from "../layout/TopBar";
 import { Pane } from "../browser/Pane";
 import { TerminalView } from "../terminal/TerminalView";
 import { DragGhost, type DragGhostInfo } from "../browser/DragGhost";
+import { useFileDragStore } from "../../store/useFileDragStore";
 import { QuickAccessBar } from "../quickaccess/QuickAccessBar";
 import { ConflictDialog } from "../transfers/ConflictDialog";
 import { SyncDirectoriesDialog } from "../sync/SyncDirectoriesDialog";
@@ -72,6 +73,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
   const [terminalEverOpened, setTerminalEverOpened] = useState(false);
   const [terminalInitialCwd, setTerminalInitialCwd] = useState<string | null>(null);
 
+  const localPaneRef = useRef<HTMLDivElement>(null);
   const remotePaneRef = useRef<HTMLDivElement>(null);
   const connectionRef = useRef<ConnectionInfo | null>(null);
   // What to reconnect with (and where to resume browsing) once the active
@@ -420,6 +422,77 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connection, remotePane.path, remotePane.sep]);
 
+  // In-app (pane-to-pane) drag, pointer-based rather than HTML5 draggable -
+  // see useFileDragStore. This effect only tracks whether a drag is active;
+  // it re-reads the store's latest value inside the handlers rather than
+  // depending on it directly, so the window listeners aren't torn down and
+  // re-added on every pointer move.
+  const fileDrag = useFileDragStore((s) => s.drag);
+  const fileDragActive = fileDrag != null;
+  const fileDragLocalArmed = !!fileDrag && fileDrag.source === "remote" && fileDrag.armed;
+  const fileDragRemoteArmed = !!fileDrag && fileDrag.source === "local" && fileDrag.armed;
+  useEffect(() => {
+    if (!fileDragActive) return;
+    function targetRectFor(source: "local" | "remote") {
+      return source === "local" ? remotePaneRef.current?.getBoundingClientRect() : localPaneRef.current?.getBoundingClientRect();
+    }
+    function isOver(rect: DOMRect | undefined, x: number, y: number) {
+      return !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    }
+    function onMouseMove(e: MouseEvent) {
+      const drag = useFileDragStore.getState().drag;
+      if (!drag) return;
+      const armed = isOver(targetRectFor(drag.source), e.clientX, e.clientY);
+      useFileDragStore.getState().move(e.clientX, e.clientY, armed);
+    }
+    function onMouseUp(e: MouseEvent) {
+      const drag = useFileDragStore.getState().drag;
+      useFileDragStore.getState().end();
+      if (!drag || !connection) return;
+      const armed = isOver(targetRectFor(drag.source), e.clientX, e.clientY);
+      if (!armed) return;
+      if (drag.source === "local") {
+        const targets = drag.paths.map((p) => {
+          const entry = localPane.entries.find((en) => en.path === p);
+          return {
+            sourcePath: p,
+            destDir: remotePane.path,
+            name: entry?.name ?? basename(p),
+            sep: remotePane.sep,
+            size: entry?.size ?? 0,
+            modified: entry?.modified ?? null,
+          };
+        });
+        void conflictAware.start("upload", connection.connection_id, targets, {
+          verifyChecksum: useSettingsStore.getState().verifyChecksumsDefault,
+          siteName: currentSiteName,
+        });
+      } else {
+        const targets = drag.paths.map((p) => {
+          const entry = remotePane.entries.find((en) => en.path === p);
+          return {
+            sourcePath: p,
+            destDir: localPane.path,
+            name: entry?.name ?? basename(p),
+            sep: localPane.sep,
+            size: entry?.size ?? 0,
+            modified: entry?.modified ?? null,
+          };
+        });
+        void conflictAware.start("download", connection.connection_id, targets, {
+          verifyChecksum: useSettingsStore.getState().verifyChecksumsDefault,
+          siteName: currentSiteName,
+        });
+      }
+    }
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+  }, [fileDragActive, connection, localPane.path, localPane.sep, localPane.entries, remotePane.path, remotePane.sep, remotePane.entries, conflictAware, currentSiteName]);
+
   async function handleConnect(profile: SiteProfile, siteId: string | null, targetDir?: string) {
     reconnectAbortRef.current = true;
     // usePane's own connectionId-change effect resets to "/" the moment the
@@ -748,6 +821,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
           </div>
         )}
         <div className={cn("flex min-h-0 flex-1 gap-2 p-2", terminalOpen && "hidden")}>
+        <div ref={localPaneRef} className="flex min-w-0 flex-1 overflow-hidden rounded-card">
         <Pane
           title="Local"
           pane={localPane}
@@ -761,6 +835,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
           drivesView={showDrives ? drives : null}
           onSelectDrive={activateLocalPath}
           onPinFolder={(entry) => pinFolderEntryLocal(entry.path, entry.name)}
+          dropHighlight={fileDragLocalArmed}
           onTransferSelection={() => {
             if (!connection) return;
             const targets = localPane.entries
@@ -779,6 +854,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
             });
           }}
         />
+        </div>
         <div ref={remotePaneRef} className="flex min-w-0 flex-1 overflow-hidden rounded-card">
           {connection ? (
             <Pane
@@ -803,7 +879,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
                   siteName: currentSiteName,
                 });
               }}
-              dropHighlight={dragOverRemote}
+              dropHighlight={dragOverRemote || fileDragRemoteArmed}
             />
           ) : reconnecting ? (
             <div className="fluent-card rounded-card flex flex-1 flex-col items-center justify-center gap-3 text-zinc-500">
@@ -866,7 +942,21 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
           suggestedPath={joinPath(remotePane.path, ".trm-connect-sync.json", remotePane.sep)}
         />
       )}
-      <DragGhost info={dragGhost} />
+      <DragGhost
+        info={
+          dragGhost ??
+          (fileDrag
+            ? {
+                x: fileDrag.x,
+                y: fileDrag.y,
+                name: fileDrag.name,
+                count: fileDrag.count,
+                totalSize: fileDrag.totalSize,
+                armed: fileDrag.armed,
+              }
+            : null)
+        }
+      />
     </div>
   );
 }

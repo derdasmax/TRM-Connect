@@ -28,6 +28,16 @@ const POSIX_ERRNO_CODES: Record<number, string> = {
   17: "A file or folder with that name already exists.",
 };
 
+/** True when a raw error string means a saved secret (site password or key
+ *  passphrase) couldn't be decrypted - distinct from other failures because
+ *  it's recoverable: the caller can prompt for the secret again and
+ *  reconnect, instead of treating it as a dead end. Shared with
+ *  `friendlyMessage` below so both use the same detection. */
+export function isSecretDecryptError(raw: string): boolean {
+  const s = raw.toLowerCase();
+  return s.includes("decryption failed") || s.includes("crypto error");
+}
+
 /** Maps a raw (often technical) error string to a short, plain-language
  *  message. The raw string is always kept alongside it so the user can
  *  still see the full detail on demand - this never discards information,
@@ -80,7 +90,7 @@ export function friendlyMessage(raw: string): string {
   if (s.includes("too large to preview") || s.startsWith("connection lost.")) {
     return raw; // already plain language
   }
-  if (s.includes("decryption failed") || s.includes("crypto error")) {
+  if (isSecretDecryptError(raw)) {
     return "The saved password couldn't be decrypted - it may have been saved on a different machine or the system keychain was reset. Re-enter and save the password to fix this.";
   }
   return "Something went wrong.";

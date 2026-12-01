@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { friendlyMessage } from "./friendlyError";
+import { friendlyMessage, isSecretDecryptError } from "./friendlyError";
+
+describe("isSecretDecryptError", () => {
+  it("recognizes a crypto/decrypt failure regardless of wrapping context", () => {
+    expect(isSecretDecryptError("crypto error: decryption failed: data may be corrupt")).toBe(true);
+    expect(isSecretDecryptError("site not found: abc-123")).toBe(false);
+    expect(isSecretDecryptError("io error: permission denied")).toBe(false);
+  });
+});
 
 describe("friendlyMessage", () => {
   it("maps Windows os-error codes regardless of the surrounding OS-localized text", () => {

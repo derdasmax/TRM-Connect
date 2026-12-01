@@ -14,6 +14,7 @@ import { SyncDirectoriesDialog } from "../sync/SyncDirectoriesDialog";
 import { CloudSyncDialog } from "../sync/CloudSyncDialog";
 import { SiteManagerModal } from "../sitemanager/SiteManagerModal";
 import { QuickConnectModal } from "../sitemanager/QuickConnectModal";
+import { SecretRecoveryModal } from "../sitemanager/SecretRecoveryModal";
 import { ErrorNotice } from "../common/ErrorNotice";
 import { Button, IconButton } from "../ui/Button";
 import { InfoBar } from "../ui/InfoBar";
@@ -23,6 +24,7 @@ import { cn } from "../../lib/cn";
 import { useConflictAwareEnqueue } from "../../hooks/useConflictAwareEnqueue";
 import { api, isTauri } from "../../lib/api";
 import { isTypingTarget } from "../../lib/dom";
+import { isSecretDecryptError } from "../../lib/friendlyError";
 import { useSettingsStore } from "../../store/useSettingsStore";
 import { useSessionStore } from "../../store/useSessionStore";
 import { useRecentPathsStore } from "../../store/useRecentPathsStore";
@@ -32,7 +34,7 @@ import { useTabsStore } from "../../store/useTabsStore";
 import { useUiStore } from "../../store/useUiStore";
 import { createUndoStore } from "../../store/useUndoStore";
 import { newPinId } from "../../lib/types";
-import type { ConnectionInfo, DriveInfo, QuickAccessPin, SiteProfile } from "../../lib/types";
+import type { AuthMethod, ConnectionInfo, DriveInfo, QuickAccessPin, SiteProfile } from "../../lib/types";
 
 function basename(path: string): string {
   return path.split(/[/\\]/).filter(Boolean).pop() ?? path;
@@ -59,6 +61,9 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
   const [siteManagerOpen, setSiteManagerOpen] = useState(false);
   const [quickConnectOpen, setQuickConnectOpen] = useState(false);
   const [hostKeyNotice, setHostKeyNotice] = useState<{ fingerprint: string; canPin: boolean } | null>(null);
+  // Set instead of a plain connectError when a saved site's password/key
+  // passphrase can't be decrypted - see SecretRecoveryModal.
+  const [secretRecoverySite, setSecretRecoverySite] = useState<SiteProfile | null>(null);
   const [dragOverRemote, setDragOverRemote] = useState(false);
   const [dragGhost, setDragGhost] = useState<DragGhostInfo | null>(null);
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
@@ -515,10 +520,42 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
         setHostKeyNotice({ fingerprint: info.host_key_fingerprint, canPin: !!siteId });
       }
     } catch (e) {
-      setConnectError(String(e));
+      const raw = String(e);
+      const site = siteId ? sites.find((s) => s.id === siteId) : undefined;
+      if (site && isSecretDecryptError(raw)) {
+        setSecretRecoverySite(site);
+      } else {
+        setConnectError(raw);
+      }
     } finally {
       setConnecting(false);
     }
+  }
+
+  /** Connects with a freshly typed secret (bypassing the stored, undecryptable
+   *  one) and, on success, re-saves it so the site stops hitting the same
+   *  failure. Rejects on a wrong password/passphrase, leaving the recovery
+   *  modal open for another try. */
+  async function recoverSecretAndConnect(site: SiteProfile, secret: string) {
+    const auth: AuthMethod =
+      site.auth.kind === "private_key"
+        ? { kind: "private_key", key_path: site.auth.key_path, passphrase: { value: secret, is_encrypted: false } }
+        : { kind: "password", password: { value: secret, is_encrypted: false } };
+    const plainProfile: SiteProfile = { ...site, auth };
+
+    const info = await api.quickConnect(plainProfile);
+
+    // Connected - heal the stored secret so this site doesn't keep failing.
+    await saveSite({ ...site, auth }).catch(() => {});
+
+    setConnection(info);
+    setActiveSiteId(site.id);
+    lastConnectRef.current = { profile: plainProfile, siteId: site.id };
+    useSessionStore.getState().setLastSite(site.id, site.remote_dir || null);
+    if (info.host_key_fingerprint && info.host_key_matched_pinned == null) {
+      setHostKeyNotice({ fingerprint: info.host_key_fingerprint, canPin: true });
+    }
+    setSecretRecoverySite(null);
   }
 
   async function handleDisconnect() {
@@ -912,6 +949,11 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
         open={quickConnectOpen}
         onClose={() => setQuickConnectOpen(false)}
         onConnect={(profile) => void handleConnect(profile, null)}
+      />
+      <SecretRecoveryModal
+        site={secretRecoverySite}
+        onClose={() => setSecretRecoverySite(null)}
+        onSubmit={(secret) => recoverSecretAndConnect(secretRecoverySite as SiteProfile, secret)}
       />
       <ConflictDialog
         conflict={conflictAware.current}

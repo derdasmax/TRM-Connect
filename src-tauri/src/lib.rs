@@ -185,6 +185,7 @@ pub fn run() {
             commands::transfer::reorder_transfer,
             commands::transfer::prioritize_transfer,
             commands::transfer::set_global_bandwidth_limit,
+            commands::transfer::set_max_concurrent_transfers,
             commands::transfer::set_transfer_bandwidth_limit,
         ])
         .run(tauri::generate_context!())

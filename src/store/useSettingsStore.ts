@@ -18,6 +18,9 @@ interface SettingsState {
   transferQueueCollapsed: boolean;
   /** Bandwidth cap shared by every active transfer, in bytes/sec; 0 = unlimited. */
   globalBandwidthLimitBps: number;
+  /** How many queued transfers run at once - lets many small files move
+   *  in parallel instead of strictly one at a time. */
+  maxConcurrentTransfers: number;
   /** Default for new transfers' "verify checksum after transfer" option. */
   verifyChecksumsDefault: boolean;
   /** Whether to ask for confirmation before deleting files. Off once the user checks "don't ask again". */
@@ -49,6 +52,7 @@ interface SettingsState {
   setReduceMotion: (v: boolean) => void;
   setTransferQueueCollapsed: (v: boolean) => void;
   setGlobalBandwidthLimitBps: (v: number) => void;
+  setMaxConcurrentTransfers: (v: number) => void;
   setVerifyChecksumsDefault: (v: boolean) => void;
   setConfirmBeforeDelete: (v: boolean) => void;
   setAutoCheckForUpdates: (v: boolean) => void;
@@ -78,6 +82,7 @@ export const useSettingsStore = create<SettingsState>()(
       reduceMotion: false,
       transferQueueCollapsed: false,
       globalBandwidthLimitBps: 0,
+      maxConcurrentTransfers: 3,
       verifyChecksumsDefault: false,
       confirmBeforeDelete: true,
       autoCheckForUpdates: true,
@@ -98,6 +103,7 @@ export const useSettingsStore = create<SettingsState>()(
       setReduceMotion: (reduceMotion) => set({ reduceMotion }),
       setTransferQueueCollapsed: (transferQueueCollapsed) => set({ transferQueueCollapsed }),
       setGlobalBandwidthLimitBps: (globalBandwidthLimitBps) => set({ globalBandwidthLimitBps }),
+      setMaxConcurrentTransfers: (v) => set({ maxConcurrentTransfers: Math.max(1, Math.min(10, v)) }),
       setVerifyChecksumsDefault: (verifyChecksumsDefault) => set({ verifyChecksumsDefault }),
       setConfirmBeforeDelete: (confirmBeforeDelete) => set({ confirmBeforeDelete }),
       setAutoCheckForUpdates: (autoCheckForUpdates) => set({ autoCheckForUpdates }),
@@ -128,7 +134,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "trm-connect.settings",
-      version: 6,
+      version: 7,
       migrate: migrateSettings,
     },
   ),
@@ -145,6 +151,7 @@ export const useSettingsStore = create<SettingsState>()(
 // v4 -> v5: introduces the language setting - every existing install
 // defaults to "system" (same first-run behavior, just now explicit).
 // v5 -> v6: introduces skip-this-version and the update channel setting.
+// v6 -> v7: introduces the configurable parallel-transfer count.
 // Exported (rather than inlined in the `persist` config above) so it can
 // be unit-tested directly against a fake pre-migration state, without
 // spinning up the whole store.
@@ -161,6 +168,7 @@ export function migrateSettings(persisted: unknown): SettingsState {
   if (!state.language) state.language = "system";
   if (state.skippedUpdateVersion === undefined) state.skippedUpdateVersion = null;
   if (!state.updateChannel) state.updateChannel = "stable";
+  if (!state.maxConcurrentTransfers) state.maxConcurrentTransfers = 3;
   return state;
 }
 
@@ -186,6 +194,7 @@ export function initSettingsEffects() {
   document.documentElement.dataset.accent = useSettingsStore.getState().accentColor;
   document.documentElement.dataset.reduceMotion = String(useSettingsStore.getState().reduceMotion);
   void api.setGlobalBandwidthLimit(useSettingsStore.getState().globalBandwidthLimitBps).catch(() => {});
+  void api.setMaxConcurrentTransfers(useSettingsStore.getState().maxConcurrentTransfers).catch(() => {});
 
   useSettingsStore.subscribe((state, prev) => {
     if (state.theme !== prev.theme) applyTheme(state.theme);
@@ -197,6 +206,9 @@ export function initSettingsEffects() {
     }
     if (state.globalBandwidthLimitBps !== prev.globalBandwidthLimitBps) {
       void api.setGlobalBandwidthLimit(state.globalBandwidthLimitBps).catch(() => {});
+    }
+    if (state.maxConcurrentTransfers !== prev.maxConcurrentTransfers) {
+      void api.setMaxConcurrentTransfers(state.maxConcurrentTransfers).catch(() => {});
     }
     if (state.language !== prev.language) setI18nLanguage(state.language);
   });

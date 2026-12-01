@@ -43,6 +43,8 @@
     "createUpdaterArtifacts": true,
     "publisher": "TRM-Connect",
     "copyright": "Copyright © TRM-Connect contributors",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
     "category": "Utility",
     "shortDescription": "Modern SFTP/FTP/FTPS/SCP file transfer client",
     "longDescription": "TRM-Connect is a modern, animated Windows desktop client for SFTP, FTP, FTPS and SCP file transfers, inspired by WinSCP with a fluid, contemporary UI.",
@@ -58,7 +60,9 @@
         "displayLanguageSelector": false,
         "installMode": "perMachine",
         "languages": ["English", "German"],
-        "installerIcon": "icons/icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "icons/installer-header.bmp",
+        "sidebarImage": "icons/installer-sidebar.bmp"
       },
       "wix": {
         "language": "en-US"

@@ -161,6 +161,7 @@ export const api = {
   cancelAllTransfers: () => invoke<void>("cancel_all_transfers"),
   reorderTransfer: (taskId: string, newIndex: number) => invoke<void>("reorder_transfer", { taskId, newIndex }),
   prioritizeTransfer: (taskId: string) => invoke<void>("prioritize_transfer", { taskId }),
+  setMaxConcurrentTransfers: (count: number) => invoke<void>("set_max_concurrent_transfers", { count }),
   setGlobalBandwidthLimit: (bytesPerSec: number) =>
     invoke<void>("set_global_bandwidth_limit", { bytesPerSec }),
   setTransferBandwidthLimit: (taskId: string, bytesPerSec: number) =>

@@ -56,4 +56,9 @@ describe("migrateSettings", () => {
     expect(migrated.skippedUpdateVersion).toBeNull();
     expect(migrated.updateChannel).toBe("stable");
   });
+
+  it("defaults a pre-v7 install's parallel-transfer count to 3", () => {
+    const migrated = migrateSettings({ accentColor: "blue" });
+    expect(migrated.maxConcurrentTransfers).toBe(3);
+  });
 });

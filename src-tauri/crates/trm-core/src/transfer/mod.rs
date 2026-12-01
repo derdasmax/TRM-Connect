@@ -13,6 +13,7 @@ use crate::protocol::{self, FileTransferClient, ProtocolError, TransferControl};
 use crate::throttle::RateLimiter;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tokio::sync::{broadcast, mpsc, watch, Notify};
@@ -63,7 +64,19 @@ struct EngineInner {
     /// the caller having to supply it again.
     profiles: Mutex<HashMap<String, SiteProfile>>,
     global_limiter: Arc<RateLimiter>,
+    /// How many queued jobs `run_dispatcher` may run at once - each opens
+    /// its own connection (see the module doc comment), so this is purely
+    /// a user-chosen tradeoff between throughput and not overwhelming the
+    /// server/network, not a resource-sharing constraint. Configurable via
+    /// `TransferEngine::set_max_concurrent`.
+    max_concurrent: AtomicUsize,
+    /// Jobs currently running, so the dispatcher knows when it has room
+    /// for another without needing a `Semaphore` (which can't easily
+    /// shrink its permit count at runtime when `max_concurrent` changes).
+    running: AtomicUsize,
 }
+
+const DEFAULT_MAX_CONCURRENT_TRANSFERS: usize = 3;
 
 #[derive(Clone)]
 pub struct TransferEngine {
@@ -81,6 +94,8 @@ impl TransferEngine {
             tasks: Mutex::new(HashMap::new()),
             profiles: Mutex::new(HashMap::new()),
             global_limiter: RateLimiter::new(0),
+            max_concurrent: AtomicUsize::new(DEFAULT_MAX_CONCURRENT_TRANSFERS),
+            running: AtomicUsize::new(0),
         });
         tokio::spawn(run_dispatcher(inner.clone()));
         Self { inner }
@@ -88,6 +103,15 @@ impl TransferEngine {
 
     pub fn subscribe(&self) -> broadcast::Receiver<EngineEvent> {
         self.inner.events_tx.subscribe()
+    }
+
+    /// Sets how many queued jobs may run at once (clamped to at least 1).
+    /// Takes effect immediately - a raised limit wakes the dispatcher in
+    /// case jobs are waiting for room; a lowered one simply lets currently
+    /// running jobs finish before starting fewer new ones.
+    pub fn set_max_concurrent(&self, n: usize) {
+        self.inner.max_concurrent.store(n.max(1), Ordering::Relaxed);
+        self.inner.notify.notify_one();
     }
 
     pub fn snapshot(&self) -> Vec<TransferTask> {
@@ -266,13 +290,30 @@ impl Default for TransferEngine {
     }
 }
 
+/// Runs up to `max_concurrent` queued jobs at once, each on its own spawned
+/// task (and its own connection - see the module doc comment), rather than
+/// awaiting one job fully before starting the next. `running` tracks live
+/// jobs so this works without a `Semaphore`, whose permit count can't be
+/// shrunk cleanly if `max_concurrent` is lowered while jobs are in flight.
 async fn run_dispatcher(inner: Arc<EngineInner>) {
     loop {
+        let max = inner.max_concurrent.load(Ordering::Relaxed).max(1);
+        if inner.running.load(Ordering::Relaxed) >= max {
+            inner.notify.notified().await;
+            continue;
+        }
+
         let job = inner.queue.lock().unwrap().pop_front();
         match job {
             Some(job) => {
+                inner.running.fetch_add(1, Ordering::Relaxed);
                 let engine = TransferEngine { inner: inner.clone() };
-                run_job(engine, job).await;
+                let inner_done = inner.clone();
+                tokio::spawn(async move {
+                    run_job(engine, job).await;
+                    inner_done.running.fetch_sub(1, Ordering::Relaxed);
+                    inner_done.notify.notify_one();
+                });
             }
             None => inner.notify.notified().await,
         }

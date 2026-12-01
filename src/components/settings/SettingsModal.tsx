@@ -13,6 +13,7 @@ import {
   Import,
   Info,
   KeyRound,
+  Layers,
   Loader2,
   Monitor,
   Palette,
@@ -112,6 +113,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
     setReduceMotion,
     globalBandwidthLimitBps,
     setGlobalBandwidthLimitBps,
+    maxConcurrentTransfers,
+    setMaxConcurrentTransfers,
     verifyChecksumsDefault,
     setVerifyChecksumsDefault,
     confirmBeforeDelete,
@@ -308,6 +311,24 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 <p className="mt-1 text-[11px] text-zinc-500">
                   Shared across every active transfer. Leave empty for unlimited. Individual transfers can also be
                   throttled from the queue panel.
+                </p>
+              </FieldRow>
+
+              <FieldRow label="Parallel transfers">
+                <div className="flex items-center gap-2">
+                  <Layers size={14} className="shrink-0 text-zinc-500" />
+                  <Input
+                    type="number"
+                    min={1}
+                    max={10}
+                    step={1}
+                    value={maxConcurrentTransfers}
+                    onChange={(e) => setMaxConcurrentTransfers(parseInt(e.target.value, 10) || 1)}
+                    className="w-20"
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  How many queued transfers run at once (1-10) - raise this to move many small files faster.
                 </p>
               </FieldRow>
 

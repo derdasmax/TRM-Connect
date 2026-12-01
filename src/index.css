@@ -117,6 +117,17 @@
 :root:not(.dark) .bg-amber-500\/30 { background-color: #fde68a !important; }
 
 :root:not(.dark) .text-emerald-400 { color: #059669 !important; }
+
+/* The accent/"info" tinted banner (InfoBar's info variant, the "update
+ * available" card, ...) reuses whichever accent hue is active rather than
+ * one fixed color, so its light-mode override reaches into that same
+ * ramp instead of a hardcoded hex - accent-200-on-accent-950/20 has fine
+ * contrast on the near-black dark canvas these were designed for, but far
+ * too little on light mode's near-white one. */
+:root:not(.dark) .bg-accent-950\/20 { background-color: color-mix(in srgb, var(--color-accent-200) 45%, white) !important; }
+:root:not(.dark) .border-accent-900\/40 { border-color: var(--color-accent-300) !important; }
+:root:not(.dark) .text-accent-200 { color: var(--color-accent-800) !important; }
+:root:not(.dark) .text-accent-300 { color: var(--color-accent-700) !important; }
 :root:not(.dark) .bg-emerald-500\/10 { background-color: #d1fae5 !important; }
 
 html, body, #root {

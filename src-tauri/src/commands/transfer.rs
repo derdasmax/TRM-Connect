@@ -158,6 +158,14 @@ pub async fn set_global_bandwidth_limit(state: State<'_, AppState>, bytes_per_se
     Ok(())
 }
 
+/// How many queued transfers may run at once (clamped to at least 1) -
+/// lets many small files move in parallel instead of strictly one at a time.
+#[tauri::command]
+pub async fn set_max_concurrent_transfers(state: State<'_, AppState>, count: u32) -> Result<(), String> {
+    state.transfer_engine.set_max_concurrent(count as usize);
+    Ok(())
+}
+
 /// Bandwidth cap for one transfer alone, in bytes/sec (`0` = unlimited).
 #[tauri::command]
 pub async fn set_transfer_bandwidth_limit(

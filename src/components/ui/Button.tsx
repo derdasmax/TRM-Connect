@@ -31,10 +31,20 @@ export function Button({ variant = "secondary", className, ...props }: ButtonPro
 export function IconButton({
   className,
   active,
+  title,
+  "aria-label": ariaLabel,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) {
+  // An IconButton never has visible text content, only an icon - its
+  // `title` is the one human-readable description every call site already
+  // provides, so it doubles as the accessible name a screen reader
+  // announces unless a call site needs a different, more verbose one via
+  // its own explicit `aria-label`.
   return (
     <button
+      title={title}
+      aria-label={ariaLabel ?? (typeof title === "string" ? title : undefined)}
+      aria-pressed={active}
       className={cn(
         "inline-flex h-7 w-7 items-center justify-center rounded-control text-zinc-400 transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface-2 hover:text-zinc-100 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent",
         active && "bg-surface-2 text-accent-400",

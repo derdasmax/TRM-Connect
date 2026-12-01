@@ -10,9 +10,26 @@ There is no v0.1 in this project's history - v0.2.0 is the first version
 that was ever actually released, and its entry below covers everything
 built before that point.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-01
 
 ### Added
+- A CHANGELOG (this file, in Keep a Changelog format, English and
+  German); the release workflow now lifts the current version's own
+  section into the GitHub Release body, `latest.json`, and the in-app
+  "What's new" dialog, instead of a generic placeholder.
+- Settings → Updates renders release notes as formatted Markdown
+  (headings, lists, links) instead of raw text, alongside the release's
+  publish date and download size; a "What's new in x.y.z" dialog shows
+  once after an in-app update's first start.
+- "Skip this version" on an available update, and a Stable/Beta update
+  channel (Beta also checks a separate pre-release feed).
+- A configurable number of transfers running at once (Settings →
+  Transfers, default 3), so many small files move in parallel instead of
+  strictly one at a time.
+- Every icon-only button now has a proper screen-reader label; fixed a
+  light-mode contrast gap in the accent-tinted "info" banner style.
+- The Windows installer now shows a license page and new header/sidebar
+  images; confirmed it's already bilingual (English/German).
 - SSH key management: generate ed25519 keys, import OpenSSH and PuTTY
   (`.ppk`) keys, pick a saved key per site, and manage them under
   Settings → SSH keys.
@@ -132,9 +149,30 @@ In der Geschichte dieses Projekts gibt es keine v0.1 - v0.2.0 ist die
 erste tatsächlich veröffentlichte Version; ihr Eintrag oben umfasst
 alles, was bis zu diesem Zeitpunkt gebaut wurde.
 
-## [Unveröffentlicht]
+## [1.0.0] - 2026-12-01
 
 ### Neu
+- Ein Änderungsprotokoll (diese Datei, im Keep-a-Changelog-Format,
+  Deutsch und Englisch); der Release-Workflow übernimmt jetzt den
+  Abschnitt der aktuellen Version direkt in den GitHub-Release-Text, in
+  `latest.json` und in den „Neu in Version x.y.z"-Dialog, statt eines
+  allgemeinen Platzhaltertexts.
+- Einstellungen → Updates zeigt Release-Notes als formatiertes Markdown
+  (Überschriften, Listen, Links) statt als reinen Text an, zusammen mit
+  Veröffentlichungsdatum und Downloadgröße; ein „Neu in Version x.y.z"-
+  Dialog erscheint einmalig nach dem ersten Start nach einem Update.
+- „Diese Version überspringen" bei einem verfügbaren Update, sowie ein
+  Update-Kanal Stabil/Beta (Beta prüft zusätzlich einen separaten
+  Vorab-Release-Feed).
+- Eine einstellbare Anzahl gleichzeitig laufender Transfers
+  (Einstellungen → Übertragungen, Standard 3), sodass viele kleine
+  Dateien parallel statt streng nacheinander übertragen werden.
+- Jeder reine Symbol-Button hat jetzt ein richtiges Screenreader-Label;
+  eine zu geringe Kontrastlücke im hellen Design der akzentfarbenen
+  „Info"-Banner wurde behoben.
+- Der Windows-Installer zeigt jetzt eine Lizenzseite sowie neue Kopf-/
+  Seitenleistenbilder; bestätigt, dass er bereits zweisprachig
+  (Englisch/Deutsch) ist.
 - SSH-Schlüsselverwaltung: ed25519-Schlüssel erzeugen, OpenSSH- und
   PuTTY-Schlüssel (`.ppk`) importieren, pro Site einen gespeicherten
   Schlüssel auswählen und alle unter Einstellungen → SSH-Schlüssel

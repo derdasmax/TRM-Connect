@@ -30,6 +30,12 @@ rustls-native-certs = "0.8"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 getrandom = "0.3"
 sha2 = "0.10"
+# Only for the `TryRng`/`TryCryptoRng` traits our `OsRng` wrapper (in
+# ssh_keys.rs) implements over `getrandom` above - `ssh-key` itself (which
+# `PrivateKey::random`/`.encrypt()` come from) is reached indirectly via
+# `russh::keys`, not as a direct dependency here, specifically so there is
+# only ever one resolved copy of it in the graph (version-pinned by russh).
+rand_core = { version = "0.10", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"

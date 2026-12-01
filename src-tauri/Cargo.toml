@@ -48,6 +48,11 @@ dirs = "6"
 # system info for the user to attach to a bug report.
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
+# Decoding a FileZilla sitemanager.xml export's plaintext-password field
+# (site_import.rs). Pinned to the same version trm-core already resolves,
+# so there's a single copy in the dependency graph.
+base64 = "0.23.1"
+
 # Matches the exact `windows` version tauri itself pins, so there's a single
 # resolved copy in the dependency graph and `window.hwnd()` (which returns
 # tauri's own re-export of `windows::Win32::Foundation::HWND`) is usable

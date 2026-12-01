@@ -116,6 +116,39 @@ pub async fn remote_stat(
     Ok(client.stat(&path).await.ok())
 }
 
+/// Downloads `path` on `client` into the shared Quick-Look scratch temp
+/// directory (keyed by a hash of the remote path, so repeated opens of the
+/// same file reuse the same local name). Shared by `quick_look_remote` and
+/// `open_remote_in_external_editor`, which both need an already-open
+/// connection's file mirrored locally rather than going through the
+/// transfer queue.
+async fn download_to_quicklook_temp(
+    client: &mut Box<dyn trm_core::protocol::FileTransferClient>,
+    path: &str,
+) -> Result<PathBuf, String> {
+    let dir = std::env::temp_dir().join("trm-connect-quicklook");
+    tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
+    let file_name = path.rsplit(['/', '\\']).next().unwrap_or("preview");
+    let dest = dir.join(format!("{:x}-{}", hash_str(path), file_name));
+
+    let (progress_tx, _progress_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (_pause_tx, pause_rx) = tokio::sync::watch::channel(false);
+    let mut control = TransferControl {
+        cancel: CancellationToken::new(),
+        pause: pause_rx,
+        progress_tx,
+        global_limiter: RateLimiter::new(0),
+        task_limiter: RateLimiter::new(0),
+    };
+
+    client
+        .download(path, &dest, TransferMode::Auto, 0, &mut control)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(dest)
+}
+
 /// Downloads a remote file into a scratch temp directory for interactive
 /// preview (Quick Look), reusing the already-open browsing connection
 /// rather than opening a new one through the transfer queue. Returns the
@@ -132,25 +165,35 @@ pub async fn quick_look_remote(
     }
     let conn = get_connection(&state, &connection_id).await?;
     let mut client = conn.client.lock().await;
+    let dest = download_to_quicklook_temp(&mut client, &path).await?;
+    Ok(dest.to_string_lossy().to_string())
+}
 
-    let dir = std::env::temp_dir().join("trm-connect-quicklook");
-    tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
-    let file_name = path.rsplit(['/', '\\']).next().unwrap_or("preview");
-    let dest = dir.join(format!("{:x}-{}", hash_str(&path), file_name));
+/// Downloads a remote file the same way Quick Look does, then opens it
+/// either in the OS default application (`editor_path` is `None`) or in a
+/// user-configured editor binary. Returns the local temp path so the
+/// frontend can watch its mtime and re-upload via `quick_look_save_remote`
+/// once the external editor saves it.
+#[tauri::command]
+pub async fn open_remote_in_external_editor(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    connection_id: String,
+    path: String,
+    size: u64,
+    editor_path: Option<String>,
+) -> Result<String, String> {
+    if size > QUICK_LOOK_MAX_BYTES {
+        return Err("File too large to open (over 25 MB).".into());
+    }
+    let conn = get_connection(&state, &connection_id).await?;
+    let mut client = conn.client.lock().await;
+    let dest = download_to_quicklook_temp(&mut client, &path).await?;
+    drop(client);
 
-    let (progress_tx, _progress_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (_pause_tx, pause_rx) = tokio::sync::watch::channel(false);
-    let mut control = TransferControl {
-        cancel: CancellationToken::new(),
-        pause: pause_rx,
-        progress_tx,
-        global_limiter: RateLimiter::new(0),
-        task_limiter: RateLimiter::new(0),
-    };
-
-    client
-        .download(&path, &dest, TransferMode::Auto, 0, &mut control)
-        .await
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_path(dest.to_string_lossy().to_string(), editor_path)
         .map_err(|e| e.to_string())?;
 
     Ok(dest.to_string_lossy().to_string())
@@ -238,6 +281,18 @@ pub async fn remote_chmod(
     let conn = get_connection(&state, &connection_id).await?;
     let mut client = conn.client.lock().await;
     client.chmod(&path, mode).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn remote_chmod_recursive(
+    state: State<'_, AppState>,
+    connection_id: String,
+    path: String,
+    mode: u32,
+) -> Result<(), String> {
+    let conn = get_connection(&state, &connection_id).await?;
+    let mut client = conn.client.lock().await;
+    client.chmod_recursive(&path, mode).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]

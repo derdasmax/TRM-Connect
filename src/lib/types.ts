@@ -73,6 +73,12 @@ export interface CloudSyncPullResult {
   settings_json: string;
 }
 
+/** Returned by `import_sites_from_file` (WinSCP/FileZilla/PuTTY import). */
+export interface ImportedSites {
+  sites: SiteProfile[];
+  skipped: number;
+}
+
 export type TransferDirection = "upload" | "download";
 export type TransferStatus = "queued" | "running" | "paused" | "completed" | "failed" | "cancelled";
 export type TransferMode = "auto" | "binary" | "text";
@@ -244,4 +250,16 @@ export interface DriveInfo {
   name: string;
   free_bytes: number;
   total_bytes: number;
+}
+
+// -- SSH keys -------------------------------------------------------------
+
+export interface SshKeyInfo {
+  /** Also the filename within the managed keys folder. */
+  name: string;
+  path: string;
+  algorithm: string;
+  fingerprint: string;
+  comment: string;
+  encrypted: boolean;
 }

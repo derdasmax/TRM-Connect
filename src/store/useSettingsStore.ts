@@ -20,6 +20,9 @@ interface SettingsState {
   confirmBeforeDelete: boolean;
   /** Silently check GitHub Releases for a newer build right after the splash screen closes. */
   autoCheckForUpdates: boolean;
+  /** Editor binary path for "Open in external editor" on a remote file;
+   *  empty string means "use the OS default program" for that file type. */
+  externalEditorPath: string;
 
   quickAccessPins: QuickAccessPin[];
   quickAccessVisible: boolean;
@@ -37,6 +40,7 @@ interface SettingsState {
   setVerifyChecksumsDefault: (v: boolean) => void;
   setConfirmBeforeDelete: (v: boolean) => void;
   setAutoCheckForUpdates: (v: boolean) => void;
+  setExternalEditorPath: (v: string) => void;
 
   setQuickAccessPins: (pins: QuickAccessPin[]) => void;
   addQuickAccessPin: (pin: QuickAccessPin) => void;
@@ -62,6 +66,7 @@ export const useSettingsStore = create<SettingsState>()(
       verifyChecksumsDefault: false,
       confirmBeforeDelete: true,
       autoCheckForUpdates: true,
+      externalEditorPath: "",
 
       quickAccessPins: defaultQuickAccessPins(),
       quickAccessVisible: true,
@@ -78,6 +83,7 @@ export const useSettingsStore = create<SettingsState>()(
       setVerifyChecksumsDefault: (verifyChecksumsDefault) => set({ verifyChecksumsDefault }),
       setConfirmBeforeDelete: (confirmBeforeDelete) => set({ confirmBeforeDelete }),
       setAutoCheckForUpdates: (autoCheckForUpdates) => set({ autoCheckForUpdates }),
+      setExternalEditorPath: (externalEditorPath) => set({ externalEditorPath }),
 
       setQuickAccessPins: (quickAccessPins) => set({ quickAccessPins }),
       addQuickAccessPin: (pin) => set((s) => ({ quickAccessPins: [...s.quickAccessPins, pin] })),
@@ -102,7 +108,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "trm-connect.settings",
-      version: 3,
+      version: 4,
       migrate: migrateSettings,
     },
   ),
@@ -115,6 +121,7 @@ export const useSettingsStore = create<SettingsState>()(
 // and stays untouched by a version bump.
 // v2 -> v3: introduces the Quick Access bar - every existing install gets
 // seeded with the same default pin set a first-run install would get.
+// v3 -> v4: introduces the configurable external-editor path.
 // Exported (rather than inlined in the `persist` config above) so it can
 // be unit-tested directly against a fake pre-migration state, without
 // spinning up the whole store.
@@ -127,6 +134,7 @@ export function migrateSettings(persisted: unknown): SettingsState {
   if (state.quickAccessShowLabels === undefined) state.quickAccessShowLabels = true;
   if (!state.quickAccessSidebarWidth) state.quickAccessSidebarWidth = 220;
   if (state.quickAccessSidebarCollapsed === undefined) state.quickAccessSidebarCollapsed = false;
+  if (state.externalEditorPath === undefined) state.externalEditorPath = "";
   return state;
 }
 

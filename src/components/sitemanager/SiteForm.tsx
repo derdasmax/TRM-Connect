@@ -1,7 +1,9 @@
-import { useState } from "react";
-import { Eye, EyeOff, Plug, Save, X as XIcon } from "lucide-react";
+import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
+import { useEffect, useState } from "react";
+import { Eye, EyeOff, FolderOpen, Plug, Save, X as XIcon } from "lucide-react";
 import { Button, IconButton } from "../ui/Button";
 import { FieldRow, Input, SegmentedControl, Select, ToggleSwitch } from "../ui/Field";
+import { api, isTauri } from "../../lib/api";
 import { defaultPortFor, emptySecret, type AuthMethod, type Protocol, type SecretField, type SiteProfile } from "../../lib/types";
 
 interface SiteFormProps {
@@ -77,12 +79,33 @@ export function SiteForm({ initial, onCancel, onSave, onConnect, mode = "manage"
   // Never seeded from the stored (possibly-encrypted) secret - see SecretInput above.
   const [secretDraft, setSecretDraft] = useState("");
   const [rememberSecret, setRememberSecret] = useState(true);
+  const [sshKeys, setSshKeys] = useState<{ value: string; label: string }[]>([]);
   const authKind = profile.auth.kind;
+  const privateKeyPath = profile.auth.kind === "private_key" ? profile.auth.key_path : null;
+
+  useEffect(() => {
+    if (authKind !== "private_key" || !isTauri()) return;
+    api
+      .listSshKeys()
+      .then((keys) => setSshKeys(keys.map((k) => ({ value: k.path, label: k.name }))))
+      .catch(() => {});
+  }, [authKind]);
 
   const update = <K extends keyof SiteProfile>(key: K, value: SiteProfile[K]) =>
     setProfile((p) => ({ ...p, [key]: value }));
 
   const setAuth = (auth: AuthMethod) => setProfile((p) => ({ ...p, auth }));
+
+  function setKeyPath(path: string) {
+    const auth = profile.auth as Extract<AuthMethod, { kind: "private_key" }>;
+    setAuth({ kind: "private_key", key_path: path, passphrase: auth.passphrase });
+  }
+
+  async function browseForKey() {
+    if (!isTauri()) return;
+    const picked = await openFileDialog({ multiple: false, title: "Select a private key file" });
+    if (typeof picked === "string") setKeyPath(picked);
+  }
 
   /** Resolves the draft + "remember" checkbox into the SecretField that
    *  actually gets saved, without ever resubmitting a stored ciphertext as
@@ -181,15 +204,36 @@ export function SiteForm({ initial, onCancel, onSave, onConnect, mode = "manage"
 
       {profile.auth.kind === "private_key" && (
         <>
+          {sshKeys.length > 0 && (
+            <FieldRow label="Managed key">
+              <div className="flex gap-2">
+                <Select
+                  value={sshKeys.some((k) => k.value === privateKeyPath) ? (privateKeyPath ?? "") : ""}
+                  onChange={(path) => setKeyPath(path)}
+                  options={sshKeys}
+                  placeholder="Choose a key from Settings → SSH keys…"
+                  className="flex-1"
+                />
+                <IconButton title="Browse for a key file…" onClick={() => void browseForKey()}>
+                  <FolderOpen size={14} />
+                </IconButton>
+              </div>
+            </FieldRow>
+          )}
           <FieldRow label="Private key path">
-            <Input
-              value={profile.auth.key_path}
-              onChange={(e) => {
-                const auth = profile.auth as Extract<AuthMethod, { kind: "private_key" }>;
-                setAuth({ kind: "private_key", key_path: e.target.value, passphrase: auth.passphrase });
-              }}
-              placeholder="C:\Users\you\.ssh\id_ed25519"
-            />
+            <div className="flex gap-2">
+              <Input
+                value={profile.auth.key_path}
+                onChange={(e) => setKeyPath(e.target.value)}
+                placeholder="C:\Users\you\.ssh\id_ed25519"
+                className="flex-1"
+              />
+              {sshKeys.length === 0 && (
+                <IconButton title="Browse for a key file…" onClick={() => void browseForKey()}>
+                  <FolderOpen size={14} />
+                </IconButton>
+              )}
+            </div>
           </FieldRow>
           <FieldRow label="Key passphrase (optional)">
             <SecretInput

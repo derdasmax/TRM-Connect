@@ -36,7 +36,7 @@ export interface PaneController {
    *  Resolves with one message per item that failed (empty = all succeeded). */
   removeSelected: () => Promise<string[]>;
   rename: (path: string, newName: string) => Promise<void>;
-  chmod: ((path: string, mode: number) => Promise<void>) | null;
+  chmod: ((path: string, mode: number, recursive?: boolean) => Promise<void>) | null;
 }
 
 /** Detects a Windows-style path (`C:\...`) to pick the right separator. */
@@ -194,8 +194,9 @@ export function usePane(
 
   const chmod =
     kind === "remote"
-      ? async (p: string, mode: number) => {
-          await api.remoteChmod(connectionId as string, p, mode);
+      ? async (p: string, mode: number, recursive?: boolean) => {
+          if (recursive) await api.remoteChmodRecursive(connectionId as string, p, mode);
+          else await api.remoteChmod(connectionId as string, p, mode);
           refresh();
         }
       : null;

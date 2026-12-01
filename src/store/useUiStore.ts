@@ -34,7 +34,15 @@ export interface ActiveWorkspaceActions {
 /** Transient, non-persisted global UI state - things like "is a modal open"
  *  that any tab's toolbar can trigger but that only ever has one instance
  *  app-wide (so it lives outside any per-tab component). */
-export type SettingsSection = "appearance" | "transfers" | "quickAccess" | "updates" | "storage" | "about";
+export type SettingsSection =
+  | "appearance"
+  | "transfers"
+  | "quickAccess"
+  | "sshKeys"
+  | "importExport"
+  | "updates"
+  | "storage"
+  | "about";
 
 interface UiState {
   settingsModalOpen: boolean;

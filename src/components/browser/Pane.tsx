@@ -14,6 +14,8 @@ import {
   Pin,
   ShieldCheck,
   Eye,
+  ExternalLink,
+  TerminalSquare,
 } from "lucide-react";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { FileList } from "./FileList";
@@ -29,6 +31,9 @@ import { ErrorNotice } from "../common/ErrorNotice";
 import { ConnectionStatusIcon } from "../../lib/ConnectionStatusIcon";
 import { joinPath, formatBytes } from "../../lib/format";
 import { useSettingsStore } from "../../store/useSettingsStore";
+import { useExternalEditorStore } from "../../store/useExternalEditorStore";
+import { useToastStore } from "../../store/useToastStore";
+import { friendlyMessage } from "../../lib/friendlyError";
 import type { PaneController } from "../../hooks/usePane";
 import type { DirEntry, DriveInfo } from "../../lib/types";
 
@@ -50,6 +55,9 @@ interface PaneProps {
   /** Lets a folder's context menu offer "Pin to quick access" - wired per
    *  pane (local pins a plain folder, remote pins the site's directory). */
   onPinFolder?: (entry: DirEntry) => void;
+  /** Only passed for the remote pane on an SSH site (SFTP/SCP): offers
+   *  "Open terminal here", cd'd into the given directory. */
+  onOpenTerminalHere?: (path: string) => void;
 }
 
 export function Pane({
@@ -63,6 +71,7 @@ export function Pane({
   drivesView,
   onSelectDrive,
   onPinFolder,
+  onOpenTerminalHere,
 }: PaneProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; entry: DirEntry | null } | null>(null);
@@ -89,6 +98,17 @@ export function Pane({
     else void performDelete();
   }
 
+  async function openInExternalEditor(entry: DirEntry) {
+    if (!pane.connectionId) return;
+    try {
+      await useExternalEditorStore
+        .getState()
+        .openInExternalEditor(pane.connectionId, entry.path, entry.size, entry.name);
+    } catch (e) {
+      useToastStore.getState().push({ kind: "error", title: `Couldn't open ${entry.name}`, message: friendlyMessage(String(e)) });
+    }
+  }
+
   const menuItems: MenuItem[] | null = menu
     ? menu.entry
       ? [
@@ -104,6 +124,15 @@ export function Pane({
             onClick: () => setQuickLookEntry(menu.entry),
             disabled: menu.entry.is_dir,
           },
+          ...(pane.kind === "remote" && !menu.entry.is_dir
+            ? [
+                {
+                  label: "Open in external editor",
+                  icon: ExternalLink,
+                  onClick: () => void openInExternalEditor(menu.entry as DirEntry),
+                },
+              ]
+            : []),
           {
             label: "Rename",
             icon: PenLine,
@@ -118,11 +147,23 @@ export function Pane({
           ...(onPinFolder && menu.entry.is_dir
             ? [{ label: "Pin to quick access", icon: Pin, onClick: () => onPinFolder(menu.entry as DirEntry) }]
             : []),
+          ...(onOpenTerminalHere && menu.entry.is_dir
+            ? [
+                {
+                  label: "Open terminal here",
+                  icon: TerminalSquare,
+                  onClick: () => onOpenTerminalHere((menu.entry as DirEntry).path),
+                },
+              ]
+            : []),
           { label: "Delete", icon: Trash2, danger: true, separatorBefore: true, onClick: requestDelete },
         ]
       : [
           { label: "New folder", icon: FolderPlus, onClick: () => setNewFolderOpen(true) },
           { label: "Refresh", icon: RefreshCw, onClick: () => pane.refresh() },
+          ...(onOpenTerminalHere
+            ? [{ label: "Open terminal here", icon: TerminalSquare, onClick: () => onOpenTerminalHere(pane.path) }]
+            : []),
         ]
     : null;
 
@@ -281,8 +322,8 @@ export function Pane({
         <ChmodDialog
           entry={chmodTarget}
           onClose={() => setChmodTarget(null)}
-          onSubmit={async (mode) => {
-            if (chmodTarget && pane.chmod) await pane.chmod(chmodTarget.path, mode);
+          onSubmit={async (mode, recursive) => {
+            if (chmodTarget && pane.chmod) await pane.chmod(chmodTarget.path, mode, recursive);
             setChmodTarget(null);
           }}
         />

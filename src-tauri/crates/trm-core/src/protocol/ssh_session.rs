@@ -2,7 +2,7 @@
 //! SCP clients, since both ride the same SSH connection.
 
 use crate::model::{AuthMethod, SiteProfile};
-use crate::protocol::ProtocolError;
+use crate::protocol::{ProtocolError, TerminalInput, TerminalSession};
 use russh::client::{self, AuthResult};
 use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate, load_secret_key};
 use russh::ChannelMsg;
@@ -187,4 +187,68 @@ pub async fn sha256_of(handle: &client::Handle<SshHandler>, path: &str) -> Resul
     }
     let text = String::from_utf8_lossy(&out);
     Ok(text.split_whitespace().next().map(|s| s.to_lowercase()))
+}
+
+/// Opens an interactive PTY shell on a fresh channel over the same SSH
+/// connection (so it shares the site's authenticated session) and spawns a
+/// background task that bridges it to plain byte channels: everything the
+/// remote shell writes comes out of the returned `output_rx`, and anything
+/// sent into `input_tx` (keystrokes, or a resize) goes to the shell. The
+/// task - and the remote shell with it - ends as soon as the caller drops
+/// `input_tx`, which is how the app layer tears a terminal down on tab
+/// close without needing its own cancellation plumbing.
+pub async fn open_terminal(
+    handle: &client::Handle<SshHandler>,
+    cols: u32,
+    rows: u32,
+) -> Result<TerminalSession, ProtocolError> {
+    let mut channel = handle
+        .channel_open_session()
+        .await
+        .map_err(|e| ProtocolError::Connect(e.to_string()))?;
+    channel
+        .request_pty(true, "xterm-256color", cols, rows, 0, 0, &[])
+        .await
+        .map_err(|e| ProtocolError::Remote(e.to_string()))?;
+    channel
+        .request_shell(true)
+        .await
+        .map_err(|e| ProtocolError::Remote(e.to_string()))?;
+
+    let (input_tx, mut input_rx) = tokio::sync::mpsc::unbounded_channel::<TerminalInput>();
+    let (output_tx, output_rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                msg = channel.wait() => {
+                    match msg {
+                        Some(ChannelMsg::Data { data }) | Some(ChannelMsg::ExtendedData { data, .. }) => {
+                            if output_tx.send(data.to_vec()).is_err() {
+                                break;
+                            }
+                        }
+                        Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
+                        _ => {}
+                    }
+                }
+                input = input_rx.recv() => {
+                    match input {
+                        Some(TerminalInput::Data(bytes)) => {
+                            if channel.data(&bytes[..]).await.is_err() {
+                                break;
+                            }
+                        }
+                        Some(TerminalInput::Resize { cols, rows }) => {
+                            let _ = channel.window_change(cols, rows, 0, 0).await;
+                        }
+                        None => break, // input_tx dropped - caller is tearing this terminal down.
+                    }
+                }
+            }
+        }
+        let _ = channel.close().await;
+    });
+
+    Ok(TerminalSession { input_tx, output_rx })
 }

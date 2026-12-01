@@ -5,6 +5,7 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { ChevronLeft, ChevronRight, Loader2, Plug, RotateCcw, Server, ShieldCheck } from "lucide-react";
 import { TopBar } from "../layout/TopBar";
 import { Pane } from "../browser/Pane";
+import { TerminalView } from "../terminal/TerminalView";
 import { DragGhost, type DragGhostInfo } from "../browser/DragGhost";
 import { QuickAccessBar } from "../quickaccess/QuickAccessBar";
 import { ConflictDialog } from "../transfers/ConflictDialog";
@@ -17,6 +18,7 @@ import { Button, IconButton } from "../ui/Button";
 import { InfoBar } from "../ui/InfoBar";
 import { usePane } from "../../hooks/usePane";
 import { joinPath } from "../../lib/format";
+import { cn } from "../../lib/cn";
 import { useConflictAwareEnqueue } from "../../hooks/useConflictAwareEnqueue";
 import { api, isTauri } from "../../lib/api";
 import { isTypingTarget } from "../../lib/dom";
@@ -64,6 +66,11 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
   const [sessionRestoreDismissed, setSessionRestoreDismissed] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
+  const [terminalOpen, setTerminalOpen] = useState(false);
+  // Lazily mounted on first use - most connections never open a terminal,
+  // and TerminalView opens a real SSH shell channel the moment it mounts.
+  const [terminalEverOpened, setTerminalEverOpened] = useState(false);
+  const [terminalInitialCwd, setTerminalInitialCwd] = useState<string | null>(null);
 
   const remotePaneRef = useRef<HTMLDivElement>(null);
   const connectionRef = useRef<ConnectionInfo | null>(null);
@@ -450,6 +457,28 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
     setActiveSiteId(null);
   }
 
+  const supportsTerminal = connection?.protocol === "sftp" || connection?.protocol === "scp";
+
+  // A new connection means the old one's SSH session (and any shell riding
+  // it) is already gone server-side - drop the terminal view along with it
+  // rather than leaving TerminalView pointed at a dead connection id.
+  const prevConnectionIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = connection?.connection_id ?? null;
+    if (prevConnectionIdRef.current === id) return;
+    prevConnectionIdRef.current = id;
+    setTerminalOpen(false);
+    setTerminalEverOpened(false);
+    setTerminalInitialCwd(null);
+  }, [connection?.connection_id]);
+
+  function openTerminalHere(cwd?: string) {
+    if (!supportsTerminal) return;
+    setTerminalInitialCwd(cwd ?? remotePane.path);
+    setTerminalEverOpened(true);
+    setTerminalOpen(true);
+  }
+
   async function trustHostKey() {
     if (!hostKeyNotice || !activeSiteId) {
       setHostKeyNotice(null);
@@ -603,6 +632,8 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
         onRedo={() => void handleRedo()}
         onSyncDirectories={() => setSyncDialogOpen(true)}
         onCloudSync={() => setCloudSyncOpen(true)}
+        onToggleTerminal={supportsTerminal ? () => (terminalOpen ? setTerminalOpen(false) : openTerminalHere()) : undefined}
+        terminalActive={terminalOpen}
       />
 
       {quickAccessVisible && quickAccessPosition === "top" && (
@@ -711,7 +742,12 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
             />
           </>
         )}
-        <div className="flex min-h-0 flex-1 gap-2 p-2">
+        {terminalEverOpened && connection && (
+          <div className={cn("min-h-0 flex-1 p-2", terminalOpen ? "flex" : "hidden")}>
+            <TerminalView connectionId={connection.connection_id} initialCwd={terminalInitialCwd} />
+          </div>
+        )}
+        <div className={cn("flex min-h-0 flex-1 gap-2 p-2", terminalOpen && "hidden")}>
         <Pane
           title="Local"
           pane={localPane}
@@ -750,6 +786,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
               pane={remotePane}
               transferLabel="Download to local"
               onPinFolder={(entry) => pinFolderEntryRemote(entry.path, entry.name)}
+              onOpenTerminalHere={supportsTerminal ? (path) => openTerminalHere(path) : undefined}
               onTransferSelection={() => {
                 const targets = remotePane.entries
                   .filter((e) => remotePane.selection.has(e.path) && !e.is_dir)

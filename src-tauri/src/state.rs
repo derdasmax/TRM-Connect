@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use tokio::sync::Mutex as AsyncMutex;
+use tokio::sync::{mpsc::UnboundedSender, Mutex as AsyncMutex};
 use trm_core::crypto::{FileKeyCipher, KeyringCipher, SecretCipher};
 use trm_core::model::SiteProfile;
-use trm_core::protocol::FileTransferClient;
+use trm_core::protocol::{FileTransferClient, TerminalInput};
 use trm_core::storage::{self, SiteStore};
 use trm_core::transfer::TransferEngine;
 
@@ -20,6 +20,11 @@ pub struct AppState {
     pub site_store: SiteStore,
     pub connections: AsyncMutex<HashMap<String, Arc<ActiveConnection>>>,
     pub transfer_engine: TransferEngine,
+    /// Open SSH terminal sessions, keyed by a fresh id handed back from
+    /// `open_terminal`. Dropping an entry's sender (on `close_terminal`, or
+    /// when the whole app state goes away) ends that shell - see
+    /// `ssh_session::open_terminal`'s doc comment.
+    pub terminals: AsyncMutex<HashMap<String, UnboundedSender<TerminalInput>>>,
 }
 
 impl AppState {
@@ -37,6 +42,7 @@ impl AppState {
             site_store,
             connections: AsyncMutex::new(HashMap::new()),
             transfer_engine: TransferEngine::new(),
+            terminals: AsyncMutex::new(HashMap::new()),
         })
     }
 }

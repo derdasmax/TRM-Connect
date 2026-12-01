@@ -1,24 +1,29 @@
 import { motion } from "framer-motion";
-import { save as saveFileDialog } from "@tauri-apps/plugin-dialog";
+import { open as openFileDialog, save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import {
   ArrowLeftRight,
   Bug,
   Check,
   Compass,
   Download,
+  ExternalLink,
   FolderCog,
+  FolderOpen,
   Gauge,
+  Import,
   Info,
+  KeyRound,
   Loader2,
   Monitor,
   Palette,
   Pin,
   ShieldCheck,
   Sparkles,
+  X as XIcon,
 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
 import { Modal } from "../ui/Modal";
-import { Button } from "../ui/Button";
+import { Button, IconButton } from "../ui/Button";
 import { FieldRow, ToggleSwitch, Input } from "../ui/Field";
 import { useSettingsStore, type AccentColor, type ThemeMode } from "../../store/useSettingsStore";
 import { useOnboardingStore } from "../../store/useOnboardingStore";
@@ -30,6 +35,8 @@ import { friendlyMessage } from "../../lib/friendlyError";
 import { cn } from "../../lib/cn";
 import { UpdatesSection } from "./UpdatesSection";
 import { QuickAccessSection } from "./QuickAccessSection";
+import { SshKeysSection } from "./SshKeysSection";
+import { ImportExportSection } from "./ImportExportSection";
 
 interface SettingsModalProps {
   open: boolean;
@@ -57,6 +64,8 @@ const NAV_ITEMS: { id: SectionId; label: string; Icon: ComponentType<{ size?: nu
   { id: "appearance", label: "Appearance", Icon: Palette },
   { id: "transfers", label: "Transfers", Icon: ArrowLeftRight },
   { id: "quickAccess", label: "Quick access", Icon: Pin },
+  { id: "sshKeys", label: "SSH keys", Icon: KeyRound },
+  { id: "importExport", label: "Import & export", Icon: Import },
   { id: "updates", label: "Updates", Icon: Download },
   { id: "storage", label: "Storage", Icon: FolderCog },
   { id: "about", label: "About", Icon: Info },
@@ -107,6 +116,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
     setVerifyChecksumsDefault,
     confirmBeforeDelete,
     setConfirmBeforeDelete,
+    externalEditorPath,
+    setExternalEditorPath,
   } = useSettingsStore();
 
   const limitMBps = globalBandwidthLimitBps === 0 ? "" : (globalBandwidthLimitBps / (1024 * 1024)).toString();
@@ -137,6 +148,12 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
         message: friendlyMessage(String(e)),
       });
     }
+  }
+
+  async function browseForEditor() {
+    if (!isTauri()) return;
+    const picked = await openFileDialog({ multiple: false, title: "Select an editor" });
+    if (typeof picked === "string") setExternalEditorPath(picked);
   }
 
   async function exportDiagnostics() {
@@ -293,6 +310,10 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
           {section === "quickAccess" && <QuickAccessSection />}
 
+          {section === "sshKeys" && <SshKeysSection />}
+
+          {section === "importExport" && <ImportExportSection />}
+
           {section === "updates" && <UpdatesSection appVersion={appVersion} />}
 
           {section === "storage" && (
@@ -313,6 +334,30 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               ) : (
                 <p className="text-[13px] text-zinc-500">Portable mode is only available in the desktop app.</p>
               )}
+
+              <SettingsCard
+                icon={ExternalLink}
+                title="External editor"
+                description="Used by “Open in external editor” on remote files - the app downloads a temp copy, opens it here, and re-uploads it on save. Leave empty to use the system default program for each file type."
+                control={
+                  <div className="flex w-[280px] gap-1.5">
+                    <Input
+                      value={externalEditorPath}
+                      onChange={(e) => setExternalEditorPath(e.target.value)}
+                      placeholder="System default"
+                      className="flex-1"
+                    />
+                    <IconButton title="Browse…" onClick={() => void browseForEditor()}>
+                      <FolderOpen size={14} />
+                    </IconButton>
+                    {externalEditorPath && (
+                      <IconButton title="Clear" onClick={() => setExternalEditorPath("")}>
+                        <XIcon size={14} />
+                      </IconButton>
+                    )}
+                  </div>
+                }
+              />
 
               <SettingsCard
                 icon={Bug}

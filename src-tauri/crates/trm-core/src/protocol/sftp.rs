@@ -264,5 +264,9 @@ impl FileTransferClient for SftpClient {
     fn host_key(&self) -> Option<(&str, Option<bool>)> {
         Some((self.host_key.fingerprint.as_str(), self.host_key.matched_pinned))
     }
+
+    async fn open_terminal(&mut self, cols: u32, rows: u32) -> Result<crate::protocol::TerminalSession, ProtocolError> {
+        ssh_session::open_terminal(&self._ssh, cols, rows).await
+    }
 }
 

@@ -1,4 +1,4 @@
-import { Cloud, FolderSync, Moon, Plug, Redo2, Search, Server, Settings, Sun, Undo2, Unplug } from "lucide-react";
+import { Cloud, FolderSync, Moon, Plug, Redo2, Search, Server, Settings, Sun, TerminalSquare, Undo2, Unplug } from "lucide-react";
 import { Button, IconButton } from "../ui/Button";
 import { ConnectionStatusIcon, type ConnectionStatus } from "../../lib/ConnectionStatusIcon";
 import { useSettingsStore } from "../../store/useSettingsStore";
@@ -21,6 +21,10 @@ interface TopBarProps {
   onRedo: () => void;
   onSyncDirectories?: () => void;
   onCloudSync?: () => void;
+  /** Only passed when the active site rides an SSH connection (SFTP/SCP),
+   *  which is what actually has a shell to open. */
+  onToggleTerminal?: () => void;
+  terminalActive?: boolean;
 }
 
 const PILL_STYLES: Record<ConnectionStatus, string> = {
@@ -47,6 +51,8 @@ export function TopBar({
   onRedo,
   onSyncDirectories,
   onCloudSync,
+  onToggleTerminal,
+  terminalActive,
 }: TopBarProps) {
   const { theme, setTheme } = useSettingsStore();
 
@@ -107,6 +113,11 @@ export function TopBar({
       {connection && onCloudSync && (
         <IconButton title="Cloud sync" onClick={onCloudSync}>
           <Cloud size={14} />
+        </IconButton>
+      )}
+      {connection && onToggleTerminal && (
+        <IconButton title="Terminal" active={terminalActive} onClick={onToggleTerminal}>
+          <TerminalSquare size={14} />
         </IconButton>
       )}
 

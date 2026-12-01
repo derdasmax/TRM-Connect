@@ -106,6 +106,7 @@ name = "app"
 version = "0.3.0"
 dependencies = [
  "anyhow",
+ "base64 0.23.1",
  "chrono",
  "dirs 6.0.0",
  "log",
@@ -6031,6 +6032,7 @@ dependencies = [
  "getrandom 0.3.4",
  "keyring",
  "log",
+ "rand_core",
  "russh",
  "russh-sftp",
  "rustls",

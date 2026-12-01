@@ -10,6 +10,16 @@ There is no v0.1 in this project's history - v0.2.0 is the first version
 that was ever actually released, and its entry below covers everything
 built before that point.
 
+## [1.0.1] - 2026-12-01
+
+### Fixed
+- Connecting to a saved site whose stored password (or key passphrase)
+  could no longer be decrypted - e.g. after the OS keychain was reset, or
+  the vault was copied to a different machine - used to fail every time
+  with no way out short of manually re-entering it in Site Manager. It
+  now prompts to re-enter the password right there, connects with it
+  immediately, and re-saves it so the same site won't hit this again.
+
 ## [1.0.0] - 2026-12-01
 
 ### Added
@@ -62,12 +72,6 @@ built before that point.
   support disables the webview's own HTML5 drag API.
 
 ### Fixed
-- Connecting to a saved site whose stored password (or key passphrase)
-  could no longer be decrypted - e.g. after the OS keychain was reset, or
-  the vault was copied to a different machine - used to fail every time
-  with no way out short of manually re-entering it in Site Manager. It
-  now prompts to re-enter the password right there, connects with it
-  immediately, and re-saves it so the same site won't hit this again.
 - A directory symlink was shown (and opened) as a plain folder, losing
   its distinct icon and link target; symlinks are now detected and
   resolved correctly on both the local and remote side.
@@ -160,6 +164,18 @@ In der Geschichte dieses Projekts gibt es keine v0.1 - v0.2.0 ist die
 erste tatsächlich veröffentlichte Version; ihr Eintrag oben umfasst
 alles, was bis zu diesem Zeitpunkt gebaut wurde.
 
+## [1.0.1] - 2026-12-01
+
+### Behoben
+- Das Verbinden mit einem gespeicherten Server, dessen gespeichertes
+  Passwort (oder Schlüssel-Passphrase) nicht mehr entschlüsselt werden
+  konnte - z. B. nach einem Zurücksetzen des Betriebssystem-Schlüsselbunds
+  oder beim Kopieren der Vault auf einen anderen Rechner - schlug bisher
+  jedes Mal fehl, ohne Ausweg außer der manuellen Neueingabe im Site
+  Manager. Jetzt wird direkt zur erneuten Eingabe des Passworts
+  aufgefordert, sofort damit verbunden und es automatisch neu
+  gespeichert, sodass dieser Server nicht wieder darauf stößt.
+
 ## [1.0.0] - 2026-12-01
 
 ### Neu
@@ -221,14 +237,6 @@ alles, was bis zu diesem Zeitpunkt gebaut wurde.
   Webview deaktiviert.
 
 ### Behoben
-- Das Verbinden mit einem gespeicherten Server, dessen gespeichertes
-  Passwort (oder Schlüssel-Passphrase) nicht mehr entschlüsselt werden
-  konnte - z. B. nach einem Zurücksetzen des Betriebssystem-Schlüsselbunds
-  oder beim Kopieren der Vault auf einen anderen Rechner - schlug bisher
-  jedes Mal fehl, ohne Ausweg außer der manuellen Neueingabe im Site
-  Manager. Jetzt wird direkt zur erneuten Eingabe des Passworts
-  aufgefordert, sofort damit verbunden und es automatisch neu
-  gespeichert, sodass dieser Server nicht wieder darauf stößt.
 - Ein Ordner-Symlink wurde wie ein gewöhnlicher Ordner angezeigt (und
   geöffnet) und verlor dabei sein eigenes Symbol und sein Linkziel;
   Symlinks werden jetzt sowohl lokal als auch remote korrekt erkannt und

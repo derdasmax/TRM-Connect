@@ -4,7 +4,7 @@ resolver = "2"
 
 [package]
 name = "app"
-version = "1.0.0"
+version = "1.0.1"
 description = "TRM-Connect - modern SFTP/FTP/FTPS/SCP client"
 authors = ["TRM-Connect contributors"]
 license = "MIT"

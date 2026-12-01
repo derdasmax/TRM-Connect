@@ -40,4 +40,14 @@ describe("migrateSettings", () => {
     expect(migrated.quickAccessSidebarWidth).toBe(280);
     expect(migrated.quickAccessSidebarCollapsed).toBe(true);
   });
+
+  it("defaults a pre-v5 install's language to 'system'", () => {
+    const migrated = migrateSettings({ accentColor: "blue" });
+    expect(migrated.language).toBe("system");
+  });
+
+  it("leaves a deliberately-chosen language alone", () => {
+    const migrated = migrateSettings({ accentColor: "blue", language: "de" });
+    expect(migrated.language).toBe("de");
+  });
 });

@@ -1,0 +1,84 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "close": "Close",
+    "open": "Open",
+    "rename": "Rename",
+    "import": "Import",
+    "export": "Export"
+  },
+  "titleBar": {
+    "restartToUpdate": "Restart to update",
+    "updateAvailable": "Update {{version}}",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
+  "topBar": {
+    "siteManager": "Site Manager",
+    "quickConnect": "Quick Connect",
+    "notConnected": "Not connected",
+    "connecting": "Connecting…",
+    "reconnecting": "Reconnecting…",
+    "connectionError": "Connection error",
+    "connected": "connected",
+    "commandPalette": "Command Palette (Ctrl+K)",
+    "undo": "Undo",
+    "redo": "Redo",
+    "syncDirectories": "Sync directories",
+    "cloudSync": "Cloud sync",
+    "terminal": "Terminal",
+    "disconnect": "Disconnect",
+    "settings": "Settings",
+    "theme": "Theme: {{mode}}"
+  },
+  "settings": {
+    "nav": {
+      "appearance": "Appearance",
+      "transfers": "Transfers",
+      "quickAccess": "Quick access",
+      "sshKeys": "SSH keys",
+      "importExport": "Import & export",
+      "updates": "Updates",
+      "storage": "Storage",
+      "about": "About"
+    },
+    "appearance": {
+      "heading": "Appearance",
+      "theme": "Theme",
+      "accentColor": "Accent color",
+      "reduceMotion": "Reduce motion",
+      "language": "Language",
+      "languageSystem": "Match Windows"
+    },
+    "themeMode": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "storage": {
+      "heading": "Storage",
+      "portableMode": "Portable mode",
+      "reportProblem": "Report a problem",
+      "externalEditor": "External editor"
+    },
+    "about": {
+      "heading": "About",
+      "welcomeTour": "Welcome tour",
+      "replay": "Replay"
+    }
+  },
+  "quickAccess": {
+    "folder": {
+      "desktop": "Desktop",
+      "downloads": "Downloads",
+      "documents": "Documents",
+      "pictures": "Pictures",
+      "videos": "Videos",
+      "this_pc": "This PC"
+    }
+  }
+}

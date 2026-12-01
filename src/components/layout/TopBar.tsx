@@ -1,4 +1,5 @@
 import { Cloud, FolderSync, Moon, Plug, Redo2, Search, Server, Settings, Sun, TerminalSquare, Undo2, Unplug } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "../ui/Button";
 import { ConnectionStatusIcon, type ConnectionStatus } from "../../lib/ConnectionStatusIcon";
 import { useSettingsStore } from "../../store/useSettingsStore";
@@ -54,6 +55,7 @@ export function TopBar({
   onToggleTerminal,
   terminalActive,
 }: TopBarProps) {
+  const { t } = useTranslation();
   const { theme, setTheme } = useSettingsStore();
 
   const status: ConnectionStatus = connection
@@ -67,22 +69,22 @@ export function TopBar({
           : "disconnected";
 
   const pillLabel = connection
-    ? `${connection.protocol.toUpperCase()} connected`
+    ? `${connection.protocol.toUpperCase()} ${t("topBar.connected")}`
     : reconnecting
-      ? "Reconnecting…"
+      ? t("topBar.reconnecting")
       : connecting
-        ? "Connecting…"
+        ? t("topBar.connecting")
         : hasError
-          ? "Connection error"
-          : "Not connected";
+          ? t("topBar.connectionError")
+          : t("topBar.notConnected");
 
   return (
     <div className="fluent-card rounded-card mx-2 mt-2 flex h-11 shrink-0 items-center gap-1.5 px-2">
       <Button variant="ghost" onClick={onOpenSiteManager}>
-        <Server size={14} /> Site Manager
+        <Server size={14} /> {t("topBar.siteManager")}
       </Button>
       <Button variant="ghost" onClick={onQuickConnect} disabled={connecting}>
-        <Plug size={14} /> Quick Connect
+        <Plug size={14} /> {t("topBar.quickConnect")}
       </Button>
 
       <div className="mx-1 h-5 w-px bg-surface-border" />
@@ -94,44 +96,44 @@ export function TopBar({
 
       <div className="flex-1" />
 
-      <IconButton title="Command Palette (Ctrl+K)" onClick={() => useUiStore.getState().openCommandPalette()}>
+      <IconButton title={t("topBar.commandPalette")} onClick={() => useUiStore.getState().openCommandPalette()}>
         <Search size={14} />
       </IconButton>
 
-      <IconButton title="Undo" disabled={!canUndo} onClick={onUndo}>
+      <IconButton title={t("topBar.undo")} disabled={!canUndo} onClick={onUndo}>
         <Undo2 size={14} />
       </IconButton>
-      <IconButton title="Redo" disabled={!canRedo} onClick={onRedo}>
+      <IconButton title={t("topBar.redo")} disabled={!canRedo} onClick={onRedo}>
         <Redo2 size={14} />
       </IconButton>
 
       {connection && onSyncDirectories && (
-        <IconButton title="Sync directories" onClick={onSyncDirectories}>
+        <IconButton title={t("topBar.syncDirectories")} onClick={onSyncDirectories}>
           <FolderSync size={14} />
         </IconButton>
       )}
       {connection && onCloudSync && (
-        <IconButton title="Cloud sync" onClick={onCloudSync}>
+        <IconButton title={t("topBar.cloudSync")} onClick={onCloudSync}>
           <Cloud size={14} />
         </IconButton>
       )}
       {connection && onToggleTerminal && (
-        <IconButton title="Terminal" active={terminalActive} onClick={onToggleTerminal}>
+        <IconButton title={t("topBar.terminal")} active={terminalActive} onClick={onToggleTerminal}>
           <TerminalSquare size={14} />
         </IconButton>
       )}
 
       {connection && (
         <Button variant="ghost" onClick={onDisconnect}>
-          <Unplug size={14} /> Disconnect
+          <Unplug size={14} /> {t("topBar.disconnect")}
         </Button>
       )}
 
-      <IconButton title="Settings" onClick={onOpenSettings}>
+      <IconButton title={t("topBar.settings")} onClick={onOpenSettings}>
         <Settings size={15} />
       </IconButton>
       <IconButton
-        title={`Theme: ${theme}`}
+        title={t("topBar.theme", { mode: t(`settings.themeMode.${theme}`) })}
         onClick={() => setTheme(theme === "dark" ? "light" : theme === "light" ? "system" : "dark")}
       >
         {theme === "dark" ? <Moon size={15} /> : <Sun size={15} />}

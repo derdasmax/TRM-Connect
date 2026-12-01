@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, isTauri } from "../lib/api";
+import { setI18nLanguage, type AppLanguage } from "../i18n";
 import { defaultQuickAccessPins, type QuickAccessPin, type QuickAccessPosition } from "../lib/types";
 
 export type ThemeMode = "dark" | "light" | "system";
@@ -9,6 +10,9 @@ export type AccentColor = "violet" | "blue" | "emerald" | "rose" | "amber" | "cy
 
 interface SettingsState {
   theme: ThemeMode;
+  /** "system" resolves to German when the Windows UI language is German,
+   *  English otherwise - see `src/i18n/index.ts`. */
+  language: AppLanguage;
   accentColor: AccentColor;
   reduceMotion: boolean;
   transferQueueCollapsed: boolean;
@@ -33,6 +37,7 @@ interface SettingsState {
   quickAccessSidebarCollapsed: boolean;
 
   setTheme: (theme: ThemeMode) => void;
+  setLanguage: (language: AppLanguage) => void;
   setAccentColor: (color: AccentColor) => void;
   setReduceMotion: (v: boolean) => void;
   setTransferQueueCollapsed: (v: boolean) => void;
@@ -59,6 +64,7 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
       theme: "dark",
+      language: "system",
       accentColor: "blue",
       reduceMotion: false,
       transferQueueCollapsed: false,
@@ -76,6 +82,7 @@ export const useSettingsStore = create<SettingsState>()(
       quickAccessSidebarCollapsed: false,
 
       setTheme: (theme) => set({ theme }),
+      setLanguage: (language) => set({ language }),
       setAccentColor: (accentColor) => set({ accentColor }),
       setReduceMotion: (reduceMotion) => set({ reduceMotion }),
       setTransferQueueCollapsed: (transferQueueCollapsed) => set({ transferQueueCollapsed }),
@@ -108,7 +115,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "trm-connect.settings",
-      version: 4,
+      version: 5,
       migrate: migrateSettings,
     },
   ),
@@ -122,6 +129,8 @@ export const useSettingsStore = create<SettingsState>()(
 // v2 -> v3: introduces the Quick Access bar - every existing install gets
 // seeded with the same default pin set a first-run install would get.
 // v3 -> v4: introduces the configurable external-editor path.
+// v4 -> v5: introduces the language setting - every existing install
+// defaults to "system" (same first-run behavior, just now explicit).
 // Exported (rather than inlined in the `persist` config above) so it can
 // be unit-tested directly against a fake pre-migration state, without
 // spinning up the whole store.
@@ -135,6 +144,7 @@ export function migrateSettings(persisted: unknown): SettingsState {
   if (!state.quickAccessSidebarWidth) state.quickAccessSidebarWidth = 220;
   if (state.quickAccessSidebarCollapsed === undefined) state.quickAccessSidebarCollapsed = false;
   if (state.externalEditorPath === undefined) state.externalEditorPath = "";
+  if (!state.language) state.language = "system";
   return state;
 }
 
@@ -172,6 +182,7 @@ export function initSettingsEffects() {
     if (state.globalBandwidthLimitBps !== prev.globalBandwidthLimitBps) {
       void api.setGlobalBandwidthLimit(state.globalBandwidthLimitBps).catch(() => {});
     }
+    if (state.language !== prev.language) setI18nLanguage(state.language);
   });
 
   const media = window.matchMedia("(prefers-color-scheme: dark)");

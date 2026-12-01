@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, motion } from "framer-motion";
 import { Copy, Download, Minus, Square, X } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { isTauri } from "../../lib/api";
 import { useSettingsStore } from "../../store/useSettingsStore";
 import { useUiStore } from "../../store/useUiStore";
@@ -40,6 +41,7 @@ function onTitleBarMouseDown(e: MouseEvent) {
  * Sits directly on the Mica canvas - it has no background of its own.
  */
 export function TitleBar() {
+  const { t } = useTranslation();
   const [maximized, setMaximized] = useState(false);
   const updateStatus = useUpdateStore((s) => s.status);
   const updateVersion = useUpdateStore((s) => s.version);
@@ -78,7 +80,7 @@ export function TitleBar() {
             className="mr-2 flex shrink-0 items-center gap-1.5 rounded-pill bg-accent-600/20 px-2.5 py-1 text-[11px] font-medium text-accent-300 transition-colors duration-150 ease-out hover:bg-accent-600/30"
           >
             <Download size={11} />
-            {updateStatus === "ready" ? "Restart to update" : `Update ${updateVersion ?? ""}`}
+            {updateStatus === "ready" ? t("titleBar.restartToUpdate") : t("titleBar.updateAvailable", { version: updateVersion ?? "" })}
           </motion.button>
         )}
       </AnimatePresence>
@@ -104,24 +106,24 @@ export function TitleBar() {
 
       <div className="flex h-full shrink-0 items-stretch">
         <button
-          title="Minimize"
-          aria-label="Minimize"
+          title={t("titleBar.minimize")}
+          aria-label={t("titleBar.minimize")}
           onClick={() => void appWindow?.minimize()}
           className="window-control flex w-11 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-100"
         >
           <Minus size={14} />
         </button>
         <button
-          title={maximized ? "Restore" : "Maximize"}
-          aria-label={maximized ? "Restore" : "Maximize"}
+          title={maximized ? t("titleBar.restore") : t("titleBar.maximize")}
+          aria-label={maximized ? t("titleBar.restore") : t("titleBar.maximize")}
           onClick={() => void appWindow?.toggleMaximize()}
           className="window-control flex w-11 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-100"
         >
           {maximized ? <Copy size={12} className="scale-x-[-1]" /> : <Square size={11} />}
         </button>
         <button
-          title="Close"
-          aria-label="Close"
+          title={t("titleBar.close")}
+          aria-label={t("titleBar.close")}
           onClick={() => void appWindow?.close()}
           className="window-control window-control-close flex w-11 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-100"
         >

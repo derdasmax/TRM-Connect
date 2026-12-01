@@ -1,12 +1,14 @@
 import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
 import { GripVertical, Network, Palette, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "../ui/Button";
 import { Input, ToggleSwitch } from "../ui/Field";
 import { PinIcon, PinIconCustomColor, PIN_ICON_COLORS } from "../ui/PinIcon";
 import { useSettingsStore } from "../../store/useSettingsStore";
 import { isTauri } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { quickAccessPinLabel } from "../../lib/quickAccessLabels";
 import type { PinIconKey, QuickAccessPin, QuickAccessPosition } from "../../lib/types";
 import { newPinId } from "../../lib/types";
 
@@ -58,6 +60,7 @@ function PositionSketch({ id }: { id: QuickAccessPosition }) {
 }
 
 export function QuickAccessSection() {
+  const { t } = useTranslation();
   const {
     quickAccessVisible,
     setQuickAccessVisible,
@@ -213,7 +216,7 @@ export function QuickAccessSection() {
                   <PinIcon icon={pin.iconKey} size={18} />
                 )}
                 <Input
-                  value={pin.name}
+                  value={quickAccessPinLabel(pin, t)}
                   onChange={(e) => updateQuickAccessPin(pin.id, { name: e.target.value })}
                   className="!h-7 flex-1 !py-1 text-[12px]"
                 />

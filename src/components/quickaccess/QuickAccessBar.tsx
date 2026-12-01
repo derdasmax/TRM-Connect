@@ -1,9 +1,12 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, EyeOff, MoreHorizontal, Palette, PenLine, Pin, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { cn } from "../../lib/cn";
 import { useSettingsStore } from "../../store/useSettingsStore";
 import { useQuickAccessPins, type ResolvedPin } from "../../hooks/useQuickAccessPins";
+import { quickAccessPinLabel } from "../../lib/quickAccessLabels";
 import { PinIcon, PinIconCustomColor, PIN_ICON_COLORS } from "../ui/PinIcon";
 import { ContextMenu, type MenuItem } from "../ui/ContextMenu";
 import { Modal } from "../ui/Modal";
@@ -20,11 +23,11 @@ function pinIconComponent(rp: ResolvedPin): ComponentType<{ size?: number; class
     );
 }
 
-function tooltipFor(rp: ResolvedPin): string {
-  if (rp.isThisPc) return "This PC";
-  if (rp.isShell) return rp.pin.name;
-  if (rp.broken) return `${rp.pin.name} (not found: ${rp.pin.path})`;
-  return rp.resolvedPath ? `${rp.pin.name} — ${rp.resolvedPath}` : rp.pin.name;
+function tooltipFor(rp: ResolvedPin, t: TFunction): string {
+  const label = quickAccessPinLabel(rp.pin, t);
+  if (rp.isThisPc || rp.isShell) return label;
+  if (rp.broken) return `${label} (not found: ${rp.pin.path})`;
+  return rp.resolvedPath ? `${label} — ${rp.resolvedPath}` : label;
 }
 
 interface QuickAccessBarProps {
@@ -67,6 +70,7 @@ export function QuickAccessBar({
   onRelink,
   className,
 }: QuickAccessBarProps) {
+  const { t } = useTranslation();
   const pins = useQuickAccessPins(connectedSiteId ?? null);
   const {
     reorderQuickAccessPins,
@@ -258,7 +262,7 @@ export function QuickAccessBar({
         onDragEnd={() => setDraggingId(null)}
         onClick={() => handleActivate(rp)}
         onContextMenu={(e) => openMenu(rp, e)}
-        title={tooltipFor(rp)}
+        title={tooltipFor(rp, t)}
         className={cn(
           "group flex shrink-0 items-center gap-1.5 rounded-control px-2 py-1.5 text-[12px] font-medium outline-none transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-500",
           !horizontal && "w-full",
@@ -268,7 +272,7 @@ export function QuickAccessBar({
         )}
       >
         <Icon size={18} className="shrink-0" />
-        {variant === "full" && <span className="truncate">{rp.pin.name}</span>}
+        {variant === "full" && <span className="truncate">{quickAccessPinLabel(rp.pin, t)}</span>}
       </button>
     );
   }
@@ -276,7 +280,7 @@ export function QuickAccessBar({
   const visible = horizontal ? pins.slice(0, visibleCount) : pins;
   const overflowed = horizontal ? pins.slice(visibleCount) : [];
   const overflowMenuItems: MenuItem[] = overflowed.map((rp) => ({
-    label: rp.pin.name,
+    label: quickAccessPinLabel(rp.pin, t),
     icon: pinIconComponent(rp),
     disabled: rp.broken,
     onClick: () => handleActivate(rp),

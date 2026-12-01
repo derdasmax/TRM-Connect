@@ -22,6 +22,7 @@ import {
   X as XIcon,
 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
+import { useTranslation } from "react-i18next";
 import { Modal } from "../ui/Modal";
 import { Button, IconButton } from "../ui/Button";
 import { FieldRow, ToggleSwitch, Input } from "../ui/Field";
@@ -52,23 +53,19 @@ const ACCENT_SWATCHES: { id: AccentColor; label: string; hex: string }[] = [
   { id: "cyan", label: "Cyan", hex: "#0891b2" },
 ];
 
-const THEME_OPTIONS: { id: ThemeMode; label: string }[] = [
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
-  { id: "system", label: "System" },
-];
+const THEME_OPTIONS: ThemeMode[] = ["light", "dark", "system"];
 
 type SectionId = import("../../store/useUiStore").SettingsSection;
 
-const NAV_ITEMS: { id: SectionId; label: string; Icon: ComponentType<{ size?: number; className?: string }> }[] = [
-  { id: "appearance", label: "Appearance", Icon: Palette },
-  { id: "transfers", label: "Transfers", Icon: ArrowLeftRight },
-  { id: "quickAccess", label: "Quick access", Icon: Pin },
-  { id: "sshKeys", label: "SSH keys", Icon: KeyRound },
-  { id: "importExport", label: "Import & export", Icon: Import },
-  { id: "updates", label: "Updates", Icon: Download },
-  { id: "storage", label: "Storage", Icon: FolderCog },
-  { id: "about", label: "About", Icon: Info },
+const NAV_ITEMS: { id: SectionId; Icon: ComponentType<{ size?: number; className?: string }> }[] = [
+  { id: "appearance", Icon: Palette },
+  { id: "transfers", Icon: ArrowLeftRight },
+  { id: "quickAccess", Icon: Pin },
+  { id: "sshKeys", Icon: KeyRound },
+  { id: "importExport", Icon: Import },
+  { id: "updates", Icon: Download },
+  { id: "storage", Icon: FolderCog },
+  { id: "about", Icon: Info },
 ];
 
 /** A Win11-Settings-style card row: label/description on the left, a single
@@ -102,10 +99,13 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 }
 
 export function SettingsModal({ open, onClose }: SettingsModalProps) {
+  const { t } = useTranslation();
   const [section, setSection] = useState<SectionId>("appearance");
   const {
     theme,
     setTheme,
+    language,
+    setLanguage,
     accentColor,
     setAccentColor,
     reduceMotion,
@@ -194,7 +194,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               )}
             >
               <item.Icon size={15} />
-              {item.label}
+              {t(`settings.nav.${item.id}`)}
             </button>
           ))}
         </nav>
@@ -202,28 +202,47 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
         <div className="flex-1 overflow-y-auto p-4">
           {section === "appearance" && (
             <div className="flex flex-col gap-4">
-              <SectionHeading>Appearance</SectionHeading>
+              <SectionHeading>{t("settings.appearance.heading")}</SectionHeading>
 
-              <FieldRow label="Theme">
+              <FieldRow label={t("settings.appearance.theme")}>
                 <div className="flex gap-1.5">
-                  {THEME_OPTIONS.map((t) => (
+                  {THEME_OPTIONS.map((mode) => (
                     <button
-                      key={t.id}
-                      onClick={() => setTheme(t.id)}
+                      key={mode}
+                      onClick={() => setTheme(mode)}
                       className={cn(
                         "flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-[12px] transition-colors duration-150 ease-out",
-                        theme === t.id
+                        theme === mode
                           ? "border-accent-600 bg-accent-600/15 text-accent-300"
                           : "border-surface-border bg-surface-2 text-zinc-300 hover:bg-surface-3",
                       )}
                     >
-                      <Monitor size={13} /> {t.label}
+                      <Monitor size={13} /> {t(`settings.themeMode.${mode}`)}
                     </button>
                   ))}
                 </div>
               </FieldRow>
 
-              <FieldRow label="Accent color">
+              <FieldRow label={t("settings.appearance.language")}>
+                <div className="flex gap-1.5">
+                  {(["system", "de", "en"] as const).map((lang) => (
+                    <button
+                      key={lang}
+                      onClick={() => setLanguage(lang)}
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-[12px] transition-colors duration-150 ease-out",
+                        language === lang
+                          ? "border-accent-600 bg-accent-600/15 text-accent-300"
+                          : "border-surface-border bg-surface-2 text-zinc-300 hover:bg-surface-3",
+                      )}
+                    >
+                      {lang === "system" ? t("settings.appearance.languageSystem") : lang === "de" ? "Deutsch" : "English"}
+                    </button>
+                  ))}
+                </div>
+              </FieldRow>
+
+              <FieldRow label={t("settings.appearance.accentColor")}>
                 <div className="flex gap-2">
                   {ACCENT_SWATCHES.map((s) => (
                     <button
@@ -268,7 +287,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
           {section === "transfers" && (
             <div className="flex flex-col gap-3">
-              <SectionHeading>Transfers</SectionHeading>
+              <SectionHeading>{t("settings.nav.transfers")}</SectionHeading>
 
               <FieldRow label="Global bandwidth limit">
                 <div className="flex items-center gap-2">
@@ -318,11 +337,11 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
           {section === "storage" && (
             <div className="flex flex-col gap-3">
-              <SectionHeading>Storage</SectionHeading>
+              <SectionHeading>{t("settings.storage.heading")}</SectionHeading>
               {portable !== null ? (
                 <SettingsCard
                   icon={FolderCog}
-                  title="Portable mode"
+                  title={t("settings.storage.portableMode")}
                   description="Keeps connections and settings in a folder next to the app instead of your user profile, so it can run from a USB stick. Saved passwords are then only as safe as that folder. Switching restarts the app immediately."
                   control={
                     <div className="flex items-center gap-2">
@@ -337,7 +356,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
               <SettingsCard
                 icon={ExternalLink}
-                title="External editor"
+                title={t("settings.storage.externalEditor")}
                 description="Used by “Open in external editor” on remote files - the app downloads a temp copy, opens it here, and re-uploads it on save. Leave empty to use the system default program for each file type."
                 control={
                   <div className="flex w-[280px] gap-1.5">
@@ -361,7 +380,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
               <SettingsCard
                 icon={Bug}
-                title="Report a problem"
+                title={t("settings.storage.reportProblem")}
                 description="Saves a .zip with the app's log files and basic system info (no hosts, usernames or passwords) to attach to a bug report."
                 control={
                   <Button variant="secondary" onClick={() => void exportDiagnostics()} disabled={exportingDiagnostics}>
@@ -375,7 +394,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
           {section === "about" && (
             <div className="flex flex-col gap-3">
-              <SectionHeading>About</SectionHeading>
+              <SectionHeading>{t("settings.about.heading")}</SectionHeading>
               <SettingsCard
                 title="TRM-Connect"
                 description={appVersion ? `Version ${appVersion}` : "Version unavailable"}
@@ -383,7 +402,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               />
               <SettingsCard
                 icon={Compass}
-                title="Welcome tour"
+                title={t("settings.about.welcomeTour")}
                 description="Replay the first-run introduction."
                 control={
                   <Button
@@ -393,7 +412,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                       useOnboardingStore.getState().reset();
                     }}
                   >
-                    Replay
+                    {t("settings.about.replay")}
                   </Button>
                 }
               />

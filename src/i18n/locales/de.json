@@ -1,0 +1,84 @@
+{
+  "common": {
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "delete": "Löschen",
+    "close": "Schließen",
+    "open": "Öffnen",
+    "rename": "Umbenennen",
+    "import": "Importieren",
+    "export": "Exportieren"
+  },
+  "titleBar": {
+    "restartToUpdate": "Neu starten zum Aktualisieren",
+    "updateAvailable": "Update {{version}}",
+    "minimize": "Minimieren",
+    "maximize": "Maximieren",
+    "restore": "Wiederherstellen",
+    "close": "Schließen"
+  },
+  "topBar": {
+    "siteManager": "Sites verwalten",
+    "quickConnect": "Schnellverbindung",
+    "notConnected": "Nicht verbunden",
+    "connecting": "Verbinde…",
+    "reconnecting": "Verbinde erneut…",
+    "connectionError": "Verbindungsfehler",
+    "connected": "verbunden",
+    "commandPalette": "Befehlspalette (Strg+K)",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "syncDirectories": "Ordner abgleichen",
+    "cloudSync": "Cloud-Sync",
+    "terminal": "Terminal",
+    "disconnect": "Trennen",
+    "settings": "Einstellungen",
+    "theme": "Darstellung: {{mode}}"
+  },
+  "settings": {
+    "nav": {
+      "appearance": "Darstellung",
+      "transfers": "Übertragungen",
+      "quickAccess": "Schnellzugriff",
+      "sshKeys": "SSH-Schlüssel",
+      "importExport": "Import & Export",
+      "updates": "Updates",
+      "storage": "Speicher",
+      "about": "Über"
+    },
+    "appearance": {
+      "heading": "Darstellung",
+      "theme": "Thema",
+      "accentColor": "Akzentfarbe",
+      "reduceMotion": "Animationen reduzieren",
+      "language": "Sprache",
+      "languageSystem": "Wie Windows"
+    },
+    "themeMode": {
+      "light": "Hell",
+      "dark": "Dunkel",
+      "system": "System"
+    },
+    "storage": {
+      "heading": "Speicher",
+      "portableMode": "Portabler Modus",
+      "reportProblem": "Problem melden",
+      "externalEditor": "Externer Editor"
+    },
+    "about": {
+      "heading": "Über",
+      "welcomeTour": "Willkommens-Tour",
+      "replay": "Erneut ansehen"
+    }
+  },
+  "quickAccess": {
+    "folder": {
+      "desktop": "Desktop",
+      "downloads": "Downloads",
+      "documents": "Dokumente",
+      "pictures": "Bilder",
+      "videos": "Videos",
+      "this_pc": "Dieser PC"
+    }
+  }
+}

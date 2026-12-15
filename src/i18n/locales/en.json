@@ -59,6 +59,7 @@
       "importExport": "Import & export",
       "updates": "Updates",
       "storage": "Storage",
+      "legal": "Legal",
       "about": "About"
     },
     "appearance": {
@@ -84,6 +85,21 @@
       "heading": "About",
       "welcomeTour": "Welcome tour",
       "replay": "Replay"
+    },
+    "legal": {
+      "heading": "Legal",
+      "description": "Imprint, privacy policy, terms of use, licenses, trademark notice and security policy - in German and English.",
+      "placeholderWarning": "The legal texts still contain placeholders ({{NAME}}, {{EMAIL}}, ...) - fill in src/legal/legal-config.ts before a public release.",
+      "showFullList": "Show full third-party list",
+      "hideFullList": "Hide full third-party list",
+      "docs": {
+        "imprint": "Imprint",
+        "privacy": "Privacy Policy",
+        "terms": "Terms of Use & Disclaimer",
+        "licenses": "Licenses",
+        "trademarks": "Trademark Notice",
+        "security": "Security Policy"
+      }
     }
   },
   "quickAccess": {

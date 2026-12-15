@@ -18,6 +18,7 @@ import {
   Monitor,
   Palette,
   Pin,
+  Scale,
   ShieldCheck,
   Sparkles,
   X as XIcon,
@@ -39,6 +40,7 @@ import { UpdatesSection } from "./UpdatesSection";
 import { QuickAccessSection } from "./QuickAccessSection";
 import { SshKeysSection } from "./SshKeysSection";
 import { ImportExportSection } from "./ImportExportSection";
+import { LegalSection } from "./LegalSection";
 
 interface SettingsModalProps {
   open: boolean;
@@ -66,6 +68,7 @@ const NAV_ITEMS: { id: SectionId; Icon: ComponentType<{ size?: number; className
   { id: "importExport", Icon: Import },
   { id: "updates", Icon: Download },
   { id: "storage", Icon: FolderCog },
+  { id: "legal", Icon: Scale },
   { id: "about", Icon: Info },
 ];
 
@@ -412,6 +415,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               />
             </div>
           )}
+
+          {section === "legal" && <LegalSection />}
 
           {section === "about" && (
             <div className="flex flex-col gap-3">

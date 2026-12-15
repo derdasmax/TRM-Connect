@@ -59,6 +59,7 @@
       "importExport": "Import & Export",
       "updates": "Updates",
       "storage": "Speicher",
+      "legal": "Rechtliches",
       "about": "Über"
     },
     "appearance": {
@@ -84,6 +85,21 @@
       "heading": "Über",
       "welcomeTour": "Willkommens-Tour",
       "replay": "Erneut ansehen"
+    },
+    "legal": {
+      "heading": "Rechtliches",
+      "description": "Impressum, Datenschutzerklärung, Nutzungsbedingungen, Lizenzen, Markenhinweise und Sicherheitsrichtlinie - auf Deutsch und Englisch.",
+      "placeholderWarning": "Die Rechtstexte enthalten noch Platzhalter ({{NAME}}, {{EMAIL}}, ...) - vor einer öffentlichen Veröffentlichung bitte src/legal/legal-config.ts ausfüllen.",
+      "showFullList": "Vollständige Drittanbieter-Liste anzeigen",
+      "hideFullList": "Vollständige Drittanbieter-Liste ausblenden",
+      "docs": {
+        "imprint": "Impressum",
+        "privacy": "Datenschutzerklärung",
+        "terms": "Nutzungsbedingungen & Haftungsausschluss",
+        "licenses": "Lizenzen",
+        "trademarks": "Markenhinweise",
+        "security": "Sicherheitsrichtlinie"
+      }
     }
   },
   "quickAccess": {

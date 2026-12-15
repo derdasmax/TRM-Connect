@@ -48,6 +48,7 @@ export type SettingsSection =
   | "importExport"
   | "updates"
   | "storage"
+  | "legal"
   | "about";
 
 interface UiState {

@@ -9,6 +9,8 @@ import { TransferQueuePanel } from "./components/transfers/TransferQueuePanel";
 import { SettingsModal } from "./components/settings/SettingsModal";
 import { TransferHistoryModal } from "./components/transfers/TransferHistoryModal";
 import { ToastContainer } from "./components/layout/ToastContainer";
+import { useToastStore } from "./store/useToastStore";
+import { i18next } from "./i18n";
 import { WhatsNewModal } from "./components/layout/WhatsNewModal";
 import { api } from "./lib/api";
 import { cn } from "./lib/cn";
@@ -43,6 +45,20 @@ export default function App() {
     // to close. Per-tab state (home dir, connections) is resolved by each
     // ConnectionWorkspace itself, not here - only app-wide state lives here.
     Promise.allSettled([loadSites(), initTransfers(), api.localHomeDir()]).then(() => setAppReady(true));
+    // One-time notice for any saved secret this startup's vault key couldn't
+    // decrypt (keyring reset, vault moved to another machine, ...) - cleared
+    // server-side the moment this is read, so it never shows twice.
+    void api
+      .takeHealedSites()
+      .then((sites) => {
+        if (sites.length === 0) return;
+        useToastStore.getState().push({
+          kind: "info",
+          title: i18next.t("sites.secretsHealedTitle"),
+          message: i18next.t("sites.secretsHealedMessage", { count: sites.length, sites: sites.join(", ") }),
+        });
+      })
+      .catch(() => {});
   }, [loadSites, initTransfers]);
 
   useEffect(() => {

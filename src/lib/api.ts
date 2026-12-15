@@ -20,6 +20,7 @@ export const api = {
   listSites: () => invoke<SiteProfile[]>("list_sites"),
   saveSite: (profile: SiteProfile) => invoke<SiteProfile>("save_site", { profile }),
   deleteSite: (id: string) => invoke<void>("delete_site", { id }),
+  takeHealedSites: () => invoke<string[]>("take_healed_sites"),
 
   // -- Connections -----------------------------------------------------
   connectSavedSite: (siteId: string) => invoke<ConnectionInfo>("connect_saved_site", { siteId }),

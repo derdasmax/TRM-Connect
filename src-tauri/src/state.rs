@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc::UnboundedSender, Mutex as AsyncMutex};
-use trm_core::crypto::{FileKeyCipher, KeyringCipher, SecretCipher};
+use trm_core::crypto::{load_default_cipher, FileKeyCipher, SecretCipher};
 use trm_core::model::SiteProfile;
 use trm_core::protocol::{FileTransferClient, TerminalInput};
 use trm_core::storage::{self, SiteStore};
@@ -25,6 +25,11 @@ pub struct AppState {
     /// when the whole app state goes away) ends that shell - see
     /// `ssh_session::open_terminal`'s doc comment.
     pub terminals: AsyncMutex<HashMap<String, UnboundedSender<TerminalInput>>>,
+    /// Site names whose saved password/passphrase couldn't be decrypted at
+    /// this startup and were cleared - see `commands::sites::take_healed_sites`.
+    /// Taken (and emptied) by the frontend once, so the one-time notice
+    /// never shows twice for the same run.
+    pub healed_sites: std::sync::Mutex<Vec<String>>,
 }
 
 impl AppState {
@@ -35,14 +40,17 @@ impl AppState {
             let key_path = storage::portable_data_dir().join("vault.key");
             Arc::new(FileKeyCipher::load_or_init(&key_path).map_err(|e| e.to_string())?)
         } else {
-            Arc::new(KeyringCipher::load_or_init().map_err(|e| e.to_string())?)
+            let fallback_path = storage::app_config_dir().join("vault-fallback.key");
+            load_default_cipher(&fallback_path).map_err(|e| e.to_string())?
         };
         let site_store = SiteStore::open(cipher).map_err(|e| e.to_string())?;
+        let healed_sites = site_store.heal_undecryptable_secrets().unwrap_or_default();
         Ok(Self {
             site_store,
             connections: AsyncMutex::new(HashMap::new()),
             transfer_engine: TransferEngine::new(),
             terminals: AsyncMutex::new(HashMap::new()),
+            healed_sites: std::sync::Mutex::new(healed_sites),
         })
     }
 }

@@ -1,4 +1,17 @@
 {
+  "sites": {
+    "secretsHealedTitle": "Please re-enter saved passwords",
+    "secretsHealedMessage_one": "The saved password for {{sites}} couldn't be decrypted (e.g. after a keychain reset) and was cleared. Re-enter it once on the next connect - it'll be saved properly from then on.",
+    "secretsHealedMessage_other": "The saved passwords for {{sites}} couldn't be decrypted (e.g. after a keychain reset) and were cleared. Re-enter them once on the next connect - they'll be saved properly from then on.",
+    "recovery": {
+      "password": "password",
+      "passphrase": "key passphrase",
+      "title": "Re-enter {{label}}",
+      "body": "The saved {{label}} for \"{{name}}\" couldn't be decrypted - it may have been saved on a different machine, or the system keychain was reset. Enter it again to reconnect.",
+      "remember": "Save password",
+      "connect": "Connect"
+    }
+  },
   "common": {
     "cancel": "Cancel",
     "save": "Save",
@@ -7,7 +20,9 @@
     "open": "Open",
     "rename": "Rename",
     "import": "Import",
-    "export": "Export"
+    "export": "Export",
+    "hide": "Hide",
+    "show": "Show"
   },
   "titleBar": {
     "restartToUpdate": "Restart to update",

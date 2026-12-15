@@ -536,7 +536,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
    *  one) and, on success, re-saves it so the site stops hitting the same
    *  failure. Rejects on a wrong password/passphrase, leaving the recovery
    *  modal open for another try. */
-  async function recoverSecretAndConnect(site: SiteProfile, secret: string) {
+  async function recoverSecretAndConnect(site: SiteProfile, secret: string, remember: boolean) {
     const auth: AuthMethod =
       site.auth.kind === "private_key"
         ? { kind: "private_key", key_path: site.auth.key_path, passphrase: { value: secret, is_encrypted: false } }
@@ -545,8 +545,9 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
 
     const info = await api.quickConnect(plainProfile);
 
-    // Connected - heal the stored secret so this site doesn't keep failing.
-    await saveSite({ ...site, auth }).catch(() => {});
+    // Connected - heal the stored secret (unless the user unchecked "Save
+    // password") so this site doesn't keep failing the same way.
+    if (remember) await saveSite({ ...site, auth }).catch(() => {});
 
     setConnection(info);
     setActiveSiteId(site.id);
@@ -953,7 +954,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
       <SecretRecoveryModal
         site={secretRecoverySite}
         onClose={() => setSecretRecoverySite(null)}
-        onSubmit={(secret) => recoverSecretAndConnect(secretRecoverySite as SiteProfile, secret)}
+        onSubmit={(secret, remember) => recoverSecretAndConnect(secretRecoverySite as SiteProfile, secret, remember)}
       />
       <ConflictDialog
         conflict={conflictAware.current}

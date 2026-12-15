@@ -123,6 +123,7 @@ pub fn run() {
             commands::sites::list_sites,
             commands::sites::save_site,
             commands::sites::delete_site,
+            commands::sites::take_healed_sites,
             commands::connection::connect_saved_site,
             commands::connection::quick_connect,
             commands::connection::disconnect,

@@ -1,4 +1,17 @@
 {
+  "sites": {
+    "secretsHealedTitle": "Bitte gespeicherte Passwörter neu eingeben",
+    "secretsHealedMessage_one": "Das gespeicherte Passwort für {{sites}} konnte nicht entschlüsselt werden (z. B. nach einem Zurücksetzen des Schlüsselbunds) und wurde gelöscht. Beim nächsten Verbinden einmal neu eingeben - danach wird es wieder normal gespeichert.",
+    "secretsHealedMessage_other": "Die gespeicherten Passwörter für {{sites}} konnten nicht entschlüsselt werden (z. B. nach einem Zurücksetzen des Schlüsselbunds) und wurden gelöscht. Beim nächsten Verbinden einmal neu eingeben - danach werden sie wieder normal gespeichert.",
+    "recovery": {
+      "password": "Passwort",
+      "passphrase": "Schlüssel-Passphrase",
+      "title": "{{label}} neu eingeben",
+      "body": "Das gespeicherte {{label}} für „{{name}}“ konnte nicht entschlüsselt werden - möglicherweise wurde es auf einem anderen Rechner gespeichert, oder der Schlüsselbund wurde zurückgesetzt. Gib es erneut ein, um dich zu verbinden.",
+      "remember": "Passwort speichern",
+      "connect": "Verbinden"
+    }
+  },
   "common": {
     "cancel": "Abbrechen",
     "save": "Speichern",
@@ -7,7 +20,9 @@
     "open": "Öffnen",
     "rename": "Umbenennen",
     "import": "Importieren",
-    "export": "Exportieren"
+    "export": "Exportieren",
+    "hide": "Verbergen",
+    "show": "Anzeigen"
   },
   "titleBar": {
     "restartToUpdate": "Neu starten zum Aktualisieren",

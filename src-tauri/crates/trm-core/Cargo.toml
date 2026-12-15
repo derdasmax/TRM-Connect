@@ -12,7 +12,13 @@ russh-sftp = "2.4.0"
 suppaftp = { version = "10", default-features = false, features = ["tokio", "tokio-rustls-aws-lc-rs", "deprecated"] }
 aes-gcm = "0.11.1"
 argon2 = "0.6.0"
-keyring = "3.6.3"
+# Default features build a per-process in-memory "mock" backend only - it
+# round-trips fine within one run but never touches the real OS credential
+# store, so every app restart silently got a brand-new vault key and every
+# previously-saved password became permanently undecryptable. These features
+# pick the real backend per OS (Windows Credential Manager / DPAPI, macOS
+# Keychain, Secret Service on Linux).
+keyring = { version = "3.6.3", features = ["windows-native", "apple-native", "linux-native-sync-persistent", "crypto-rust"] }
 uuid = { version = "1.26.0", features = ["v4", "serde"] }
 chrono = { version = "0.4.45", features = ["serde"] }
 dirs = "6.0.0"
@@ -39,3 +45,9 @@ rand_core = { version = "0.10", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"
+
+# DPAPI (CryptProtectData/CryptUnprotectData) for the fallback key file used
+# when the OS keyring itself is unavailable - same version src-tauri's `app`
+# crate pins, so there's a single resolved copy in the dependency graph.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

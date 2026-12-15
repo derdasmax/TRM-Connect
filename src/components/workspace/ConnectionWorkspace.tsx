@@ -64,6 +64,11 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
   // Set instead of a plain connectError when a saved site's password/key
   // passphrase can't be decrypted - see SecretRecoveryModal.
   const [secretRecoverySite, setSecretRecoverySite] = useState<SiteProfile | null>(null);
+  // Which pane the titlebar's back/forward arrows act on - whichever one
+  // the pointer was last over, so it tracks attention without needing real
+  // DOM focus (clicking a file list row already steals focus for other
+  // reasons, e.g. keyboard shortcuts).
+  const [focusedPane, setFocusedPane] = useState<"local" | "remote">("local");
   const [dragOverRemote, setDragOverRemote] = useState(false);
   const [dragGhost, setDragGhost] = useState<DragGhostInfo | null>(null);
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
@@ -311,12 +316,29 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
       onPinCurrentRemote: connection && activeSiteId ? pinCurrentRemote : undefined,
       onAddFolder: () => void addFolderPin(),
       onRelink: (pin) => void relinkPin(pin),
+      canGoBack: focusedPane === "remote" && connection ? remotePane.canGoBack : localPane.canGoBack,
+      canGoForward: focusedPane === "remote" && connection ? remotePane.canGoForward : localPane.canGoForward,
+      goBack: focusedPane === "remote" && connection ? remotePane.goBack : localPane.goBack,
+      goForward: focusedPane === "remote" && connection ? remotePane.goForward : localPane.goForward,
     });
     return () => {
       if (useUiStore.getState().activeWorkspaceActions) useUiStore.getState().setActiveWorkspaceActions(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, connection, canUndo, canRedo, localPane.path, remotePane.path, activeSiteId]);
+  }, [
+    active,
+    connection,
+    canUndo,
+    canRedo,
+    localPane.path,
+    remotePane.path,
+    activeSiteId,
+    focusedPane,
+    localPane.canGoBack,
+    localPane.canGoForward,
+    remotePane.canGoBack,
+    remotePane.canGoForward,
+  ]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -859,7 +881,11 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
           </div>
         )}
         <div className={cn("flex min-h-0 flex-1 gap-2 p-2", terminalOpen && "hidden")}>
-        <div ref={localPaneRef} className="flex min-w-0 flex-1 overflow-hidden rounded-card">
+        <div
+          ref={localPaneRef}
+          className="flex min-w-0 flex-1 overflow-hidden rounded-card"
+          onMouseEnter={() => setFocusedPane("local")}
+        >
         <Pane
           title="Local"
           pane={localPane}
@@ -893,7 +919,11 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
           }}
         />
         </div>
-        <div ref={remotePaneRef} className="flex min-w-0 flex-1 overflow-hidden rounded-card">
+        <div
+          ref={remotePaneRef}
+          className="flex min-w-0 flex-1 overflow-hidden rounded-card"
+          onMouseEnter={() => setFocusedPane("remote")}
+        >
           {connection ? (
             <Pane
               title="Remote"

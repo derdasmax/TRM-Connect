@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { joinPath, parentPath } from "../lib/format";
 import type { UndoAction } from "../store/useUndoStore";
@@ -26,6 +26,11 @@ export interface PaneController {
   navigate: (path: string) => void;
   navigateInto: (entry: DirEntry) => void;
   navigateUp: () => void;
+  /** Browser-style path history for the titlebar's back/forward arrows. */
+  canGoBack: boolean;
+  canGoForward: boolean;
+  goBack: () => void;
+  goForward: () => void;
   toggleSelect: (path: string, additive: boolean) => void;
   selectRange: (from: string, to: string) => void;
   /** Replaces the selection outright (used by rubber-band/marquee selection). */
@@ -89,8 +94,47 @@ export function usePane(
 
   useEffect(() => {
     setPathState(initialPath);
+    setNav({ history: [initialPath], index: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connectionId]);
+
+  // Path history for the titlebar's back/forward arrows - pushes on every
+  // real navigation, but not on the goBack/goForward moves below (those
+  // just replay a spot already in history, which would otherwise erase the
+  // "forward" entries or re-push the same path).
+  const [nav, setNav] = useState<{ history: string[]; index: number }>({ history: [initialPath], index: 0 });
+  const skipNextHistoryPush = useRef(false);
+
+  useEffect(() => {
+    if (skipNextHistoryPush.current) {
+      skipNextHistoryPush.current = false;
+      return;
+    }
+    setNav((prev) => {
+      if (prev.history[prev.index] === path) return prev;
+      const truncated = prev.history.slice(0, prev.index + 1);
+      return { history: [...truncated, path], index: truncated.length };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+
+  const goBack = useCallback(() => {
+    setNav((prev) => {
+      if (prev.index <= 0) return prev;
+      skipNextHistoryPush.current = true;
+      setPathState(prev.history[prev.index - 1]);
+      return { ...prev, index: prev.index - 1 };
+    });
+  }, []);
+
+  const goForward = useCallback(() => {
+    setNav((prev) => {
+      if (prev.index >= prev.history.length - 1) return prev;
+      skipNextHistoryPush.current = true;
+      setPathState(prev.history[prev.index + 1]);
+      return { ...prev, index: prev.index + 1 };
+    });
+  }, []);
 
   const sep = useMemo(() => sepFor(path), [path]);
 
@@ -230,6 +274,10 @@ export function usePane(
     navigate,
     navigateInto,
     navigateUp,
+    canGoBack: nav.index > 0,
+    canGoForward: nav.index < nav.history.length - 1,
+    goBack,
+    goForward,
     toggleSelect,
     selectRange,
     replaceSelection,

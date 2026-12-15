@@ -29,6 +29,12 @@ export interface ActiveWorkspaceActions {
   onPinCurrentRemote: (() => void) | undefined;
   onAddFolder: () => void;
   onRelink: (pin: QuickAccessPin) => void;
+  /** Browser-style back/forward for whichever pane (local or remote) last
+   *  had focus - drives the titlebar's navigation arrows. */
+  canGoBack: boolean;
+  canGoForward: boolean;
+  goBack: () => void;
+  goForward: () => void;
 }
 
 /** Transient, non-persisted global UI state - things like "is a modal open"

@@ -14,9 +14,7 @@ describe("fillLegalTemplate", () => {
 });
 
 describe("legalConfigIsFilledIn", () => {
-  it("is false while legal-config.ts still ships with placeholders", () => {
-    // Documents the expected pre-release state - must be revisited (and this
-    // test updated) once the real values are filled in.
-    expect(legalConfigIsFilledIn()).toBe(false);
+  it("is true now that legal-config.ts has real values (the address is intentionally empty, not a placeholder)", () => {
+    expect(legalConfigIsFilledIn()).toBe(true);
   });
 });

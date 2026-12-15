@@ -43,13 +43,15 @@ export interface LegalConfig {
 }
 
 export const legalConfig: LegalConfig = {
-  name: "{{NAME}}",
-  // Intentionally empty, not "{{ANSCHRIFT}}" - see the field's doc comment.
+  name: "Maximilian Krenn",
+  // Intentionally empty, not a placeholder - see the field's doc comment:
+  // TRM-Connect is free and non-commercial, so Austrian ECG §5's full-address
+  // requirement doesn't apply, and GDPR Art. 13(1)(a) is satisfied by name + email.
   address: "",
-  email: "{{EMAIL}}",
-  securityEmail: "{{SECURITY_EMAIL}}",
-  country: "{{LAND}}",
-  purpose: "{{ZWECK}}",
+  email: "trmconnect2026@gmail.com",
+  securityEmail: "trmconnect2026@gmail.com",
+  country: "Austria",
+  purpose: "A free, open-source SFTP/FTP/FTPS/SCP file transfer client for Windows.",
   repositoryUrl: "https://github.com/derdasmax/TRM-Connect",
 };
 

@@ -13,8 +13,14 @@ export interface LegalConfig {
   /** Full legal name of the person or entity responsible for this project
    *  (Impressum "Name", GDPR "controller"). */
   name: string;
-  /** Full postal address (Impressum requires a real address, not a PO box
-   *  alone, under Austrian ECG §5). */
+  /** Full postal address - only required if the Impressum obligation
+   *  (Austrian ECG §5) actually applies, which turns on offering a service
+   *  "geschäftsmäßig" (commercially/for economic gain). TRM-Connect is a
+   *  free, non-commercial open-source project with no monetization of any
+   *  kind, so this is intentionally left empty (not a placeholder) - the
+   *  imprint texts explain why instead of showing a blank address line.
+   *  Fill this in only if that ever changes (e.g. donations, a paid
+   *  version, or incorporating as a business). */
   address: string;
   /** General contact email - used in the Impressum and privacy policy. */
   email: string;
@@ -38,7 +44,8 @@ export interface LegalConfig {
 
 export const legalConfig: LegalConfig = {
   name: "{{NAME}}",
-  address: "{{ANSCHRIFT}}",
+  // Intentionally empty, not "{{ANSCHRIFT}}" - see the field's doc comment.
+  address: "",
   email: "{{EMAIL}}",
   securityEmail: "{{SECURITY_EMAIL}}",
   country: "{{LAND}}",

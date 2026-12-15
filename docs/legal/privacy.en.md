@@ -9,9 +9,13 @@ for the technical audit this policy is based on.
 ## 1. Controller
 
 {{NAME}}
-{{ANSCHRIFT}}
 {{LAND}}
 Contact: {{EMAIL}}
+
+Since TRM-Connect is a free, non-commercial open-source project with no
+monetization of any kind, this satisfies Art. 13(1)(a) GDPR ("identity
+and contact details of the controller") through name and email; a
+postal address is not required for that purpose.
 
 ## 2. No tracking, telemetry or analytics
 

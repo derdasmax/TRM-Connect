@@ -9,9 +9,14 @@ für die technische Grundlage dieser Erklärung.
 ## 1. Verantwortlicher
 
 {{NAME}}
-{{ANSCHRIFT}}
 {{LAND}}
 Kontakt: {{EMAIL}}
+
+Da TRM-Connect ein kostenloses, nicht-kommerzielles Open-Source-Projekt
+ohne jede Monetarisierung ist, wird hier auf Art. 13 Abs. 1 lit. a DSGVO
+("Identität und Kontaktdaten des Verantwortlichen") durch Name und
+E-Mail-Adresse Genüge getan; eine postalische Anschrift ist dafür nicht
+zwingend erforderlich.
 
 ## 2. Kein Tracking, keine Telemetrie, keine Analyse
 

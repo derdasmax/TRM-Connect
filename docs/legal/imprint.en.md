@@ -1,16 +1,17 @@
 # Legal Notice (Imprint)
 
-This notice is provided under Austrian law (§ 5 E-Commerce-Gesetz, ECG,
-and, where applicable to a project like this one, § 25 Mediengesetz,
-MedienG), since TRM-Connect's responsible person/entity is based in
-Austria. TRM-Connect itself is free, open-source software distributed
-under the MIT License - it is not operated as a commercial online
-service, but this page is provided for transparency and legal compliance.
+TRM-Connect is a free, non-commercial open-source project under the MIT
+License: it is published on GitHub at no charge, carries no advertising,
+has no paid tier, and has no donation or other monetization of any kind.
+As a result, it does not constitute "commercially" offering a service of
+the information society under § 5 of the Austrian E-Commerce-Gesetz
+(ECG), so that provision's imprint obligation - in particular the
+requirement to list a full postal address - does not apply here. This
+page is nonetheless provided voluntarily, for transparency.
 
 ## Responsible for this project
 
 {{NAME}}
-{{ANSCHRIFT}}
 {{LAND}}
 
 **Contact:** {{EMAIL}}

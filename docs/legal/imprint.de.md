@@ -1,17 +1,18 @@
 # Impressum
 
-Dieses Impressum wird gemäß § 5 E-Commerce-Gesetz (ECG) sowie, soweit auf
-ein Projekt wie dieses anwendbar, § 25 Mediengesetz (MedienG)
-bereitgestellt, da die für TRM-Connect verantwortliche Person/Organisation
-in Österreich ansässig ist. TRM-Connect selbst ist kostenlose
-Open-Source-Software unter der MIT-Lizenz und wird nicht als
-kommerzieller Onlinedienst betrieben - diese Seite dient der
-Transparenz und rechtlichen Offenlegung.
+TRM-Connect ist ein kostenloses, nicht-kommerzielles Open-Source-Projekt
+unter der MIT-Lizenz: Es wird über GitHub ohne Gegenleistung
+veröffentlicht, es gibt keine Werbung, keine Bezahlversion und keine
+Spenden- oder sonstige Monetarisierung. Damit liegt kein „geschäftsmäßiges"
+Anbieten eines Dienstes der Informationsgesellschaft im Sinne von § 5
+E-Commerce-Gesetz (ECG) vor, weshalb die dortige Impressumspflicht
+(insbesondere die Pflicht zur Angabe einer vollständigen Anschrift) hier
+nicht einschlägig ist. Diese Seite wird dennoch freiwillig zur
+Transparenz bereitgestellt.
 
 ## Verantwortlich für dieses Projekt
 
 {{NAME}}
-{{ANSCHRIFT}}
 {{LAND}}
 
 **Kontakt:** {{EMAIL}}

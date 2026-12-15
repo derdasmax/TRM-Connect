@@ -25,6 +25,8 @@
     "show": "Show"
   },
   "titleBar": {
+    "search": "Search or connect…",
+    "openUpdates": "Open Updates",
     "restartToUpdate": "Restart to update",
     "updateAvailable": "Update {{version}}",
     "minimize": "Minimize",

@@ -46,6 +46,12 @@ interface SettingsState {
   quickAccessSidebarWidth: number;
   quickAccessSidebarCollapsed: boolean;
 
+  /** Win11-redesign navigation sidebar: expanded shows icon + label
+   *  (220px), collapsed shows icons only (60px). Distinct from the older
+   *  Quick Access sidebar above - kept separate rather than merged, to
+   *  avoid touching that feature's own positioning logic. */
+  navSidebarExpanded: boolean;
+
   setTheme: (theme: ThemeMode) => void;
   setLanguage: (language: AppLanguage) => void;
   setAccentColor: (color: AccentColor) => void;
@@ -59,6 +65,7 @@ interface SettingsState {
   setExternalEditorPath: (v: string) => void;
   setSkippedUpdateVersion: (v: string | null) => void;
   setUpdateChannel: (v: "stable" | "beta") => void;
+  setNavSidebarExpanded: (v: boolean) => void;
 
   setQuickAccessPins: (pins: QuickAccessPin[]) => void;
   addQuickAccessPin: (pin: QuickAccessPin) => void;
@@ -96,6 +103,7 @@ export const useSettingsStore = create<SettingsState>()(
       quickAccessShowLabels: true,
       quickAccessSidebarWidth: 220,
       quickAccessSidebarCollapsed: false,
+      navSidebarExpanded: true,
 
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
@@ -110,6 +118,7 @@ export const useSettingsStore = create<SettingsState>()(
       setExternalEditorPath: (externalEditorPath) => set({ externalEditorPath }),
       setSkippedUpdateVersion: (skippedUpdateVersion) => set({ skippedUpdateVersion }),
       setUpdateChannel: (updateChannel) => set({ updateChannel }),
+      setNavSidebarExpanded: (navSidebarExpanded) => set({ navSidebarExpanded }),
 
       setQuickAccessPins: (quickAccessPins) => set({ quickAccessPins }),
       addQuickAccessPin: (pin) => set((s) => ({ quickAccessPins: [...s.quickAccessPins, pin] })),
@@ -169,6 +178,7 @@ export function migrateSettings(persisted: unknown): SettingsState {
   if (state.skippedUpdateVersion === undefined) state.skippedUpdateVersion = null;
   if (!state.updateChannel) state.updateChannel = "stable";
   if (!state.maxConcurrentTransfers) state.maxConcurrentTransfers = 3;
+  if (state.navSidebarExpanded === undefined) state.navSidebarExpanded = true;
   return state;
 }
 

@@ -1,4 +1,21 @@
 {
+  "sidebar": {
+    "nav": {
+      "explorer": "Explorer",
+      "sites": "Sites",
+      "transfers": "Übertragungen",
+      "sync": "Sync",
+      "terminal": "Terminal",
+      "sshKeys": "SSH-Schlüssel",
+      "updates": "Updates",
+      "settings": "Einstellungen"
+    },
+    "live": "Live",
+    "connections_one": "{{count}} Verbindung",
+    "connections_other": "{{count}} Verbindungen",
+    "collapse": "Seitenleiste einklappen",
+    "expand": "Seitenleiste ausklappen"
+  },
   "sites": {
     "secretsHealedTitle": "Bitte gespeicherte Passwörter neu eingeben",
     "secretsHealedMessage_one": "Das gespeicherte Passwort für {{sites}} konnte nicht entschlüsselt werden (z. B. nach einem Zurücksetzen des Schlüsselbunds) und wurde gelöscht. Beim nächsten Verbinden einmal neu eingeben - danach wird es wieder normal gespeichert.",

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { SplashScreen } from "./components/layout/SplashScreen";
 import { OnboardingTour } from "./components/onboarding/OnboardingTour";
 import { TitleBar } from "./components/layout/TitleBar";
+import { Sidebar } from "./components/layout/Sidebar";
 import { CommandPalette } from "./components/layout/CommandPalette";
 import { ConnectionWorkspace } from "./components/workspace/ConnectionWorkspace";
 import { TransferQueuePanel } from "./components/transfers/TransferQueuePanel";
@@ -96,15 +97,18 @@ export default function App() {
 
       <TitleBar />
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        {tabs.map((tab) => (
-          <div key={tab.id} className={cn("flex min-h-0 flex-1 flex-col", tab.id !== activeTabId && "hidden")}>
-            <ConnectionWorkspace tabId={tab.id} active={tab.id === activeTabId} />
-          </div>
-        ))}
-      </div>
+      <div className="flex min-h-0 flex-1">
+        <Sidebar />
+        <div className="flex min-h-0 flex-1 flex-col">
+          {tabs.map((tab) => (
+            <div key={tab.id} className={cn("flex min-h-0 flex-1 flex-col", tab.id !== activeTabId && "hidden")}>
+              <ConnectionWorkspace tabId={tab.id} active={tab.id === activeTabId} />
+            </div>
+          ))}
 
-      <TransferQueuePanel />
+          <TransferQueuePanel />
+        </div>
+      </div>
 
       <SettingsModal open={settingsModalOpen} onClose={() => useUiStore.getState().closeSettingsModal()} />
       <TransferHistoryModal open={historyModalOpen} onClose={() => useUiStore.getState().closeHistoryModal()} />

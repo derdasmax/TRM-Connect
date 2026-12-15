@@ -320,6 +320,10 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
       canGoForward: focusedPane === "remote" && connection ? remotePane.canGoForward : localPane.canGoForward,
       goBack: focusedPane === "remote" && connection ? remotePane.goBack : localPane.goBack,
       goForward: focusedPane === "remote" && connection ? remotePane.goForward : localPane.goForward,
+      openSyncDirectories: () => setSyncDialogOpen(true),
+      openCloudSync: () => setCloudSyncOpen(true),
+      toggleTerminal: supportsTerminal ? () => (terminalOpen ? setTerminalOpen(false) : openTerminalHere()) : undefined,
+      terminalOpen,
     });
     return () => {
       if (useUiStore.getState().activeWorkspaceActions) useUiStore.getState().setActiveWorkspaceActions(null);
@@ -338,6 +342,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
     localPane.canGoForward,
     remotePane.canGoBack,
     remotePane.canGoForward,
+    terminalOpen,
   ]);
 
   useEffect(() => {

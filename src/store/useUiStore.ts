@@ -35,6 +35,11 @@ export interface ActiveWorkspaceActions {
   canGoForward: boolean;
   goBack: () => void;
   goForward: () => void;
+  /** Drives the sidebar's Sync/Terminal nav items. */
+  openSyncDirectories: () => void;
+  openCloudSync: () => void;
+  toggleTerminal: (() => void) | undefined;
+  terminalOpen: boolean;
 }
 
 /** Transient, non-persisted global UI state - things like "is a modal open"

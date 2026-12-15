@@ -1,4 +1,21 @@
 {
+  "sidebar": {
+    "nav": {
+      "explorer": "Explorer",
+      "sites": "Sites",
+      "transfers": "Transfers",
+      "sync": "Sync",
+      "terminal": "Terminal",
+      "sshKeys": "SSH keys",
+      "updates": "Updates",
+      "settings": "Settings"
+    },
+    "live": "Live",
+    "connections_one": "{{count}} connection",
+    "connections_other": "{{count}} connections",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar"
+  },
   "sites": {
     "secretsHealedTitle": "Please re-enter saved passwords",
     "secretsHealedMessage_one": "The saved password for {{sites}} couldn't be decrypted (e.g. after a keychain reset) and was cleared. Re-enter it once on the next connect - it'll be saved properly from then on.",

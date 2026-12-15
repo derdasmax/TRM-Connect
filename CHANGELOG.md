@@ -10,6 +10,25 @@ There is no v0.1 in this project's history - v0.2.0 is the first version
 that was ever actually released, and its entry below covers everything
 built before that point.
 
+## [1.0.2] - 2026-12-15
+
+### Added
+- Legal pages (Settings -> Legal): Imprint, Privacy Policy, Terms of
+  Use & Disclaimer, Licenses (with the full generated list of every
+  npm and Cargo dependency), Trademark Notice, and a new SECURITY.md -
+  in German and English, with a de/en toggle.
+
+### Fixed
+- The OS keyring (Windows Credential Manager) was never actually used:
+  without the right crate features, `keyring` silently fell back to an
+  in-memory mock store, so every app restart got a brand-new vault key
+  and every saved password became permanently undecryptable on the
+  very next launch. Enabled the real per-OS backends, added a
+  self-test, a key-file fallback (DPAPI-protected on Windows) for when
+  the keyring itself is unavailable, and a one-time cleanup that clears
+  (instead of endlessly re-failing on) any already-undecryptable saved
+  secret.
+
 ## [1.0.1] - 2026-12-01
 
 ### Fixed
@@ -163,6 +182,28 @@ Jede Version oben ist zuerst auf Englisch und dann auf Deutsch angegeben.
 In der Geschichte dieses Projekts gibt es keine v0.1 - v0.2.0 ist die
 erste tatsächlich veröffentlichte Version; ihr Eintrag oben umfasst
 alles, was bis zu diesem Zeitpunkt gebaut wurde.
+
+## [1.0.2] - 2026-12-15
+
+### Neu
+- Rechtliche Seiten (Einstellungen → Rechtliches): Impressum,
+  Datenschutzerklärung, Nutzungsbedingungen & Haftungsausschluss,
+  Lizenzen (mit vollständiger, automatisch generierter Liste jeder
+  npm- und Cargo-Abhängigkeit), Markenhinweise sowie eine neue
+  SECURITY.md - auf Deutsch und Englisch, mit DE/EN-Umschalter.
+
+### Behoben
+- Der Betriebssystem-Schlüsselbund (Windows-Anmeldeinformationsverwaltung)
+  wurde nie tatsächlich genutzt: Ohne die richtigen Crate-Features fiel
+  `keyring` stillschweigend auf einen reinen Arbeitsspeicher-Mockspeicher
+  zurück, sodass jeder Neustart der App einen brandneuen Vault-Schlüssel
+  erhielt und jedes gespeicherte Passwort beim nächsten Start dauerhaft
+  nicht mehr entschlüsselbar war. Die echten betriebssystemspezifischen
+  Backends wurden aktiviert, ein Selbsttest sowie ein Fallback auf eine
+  Schlüsseldatei (unter Windows DPAPI-geschützt) für den Fall eines
+  nicht verfügbaren Schlüsselbunds hinzugefügt, und eine einmalige
+  Bereinigung eingebaut, die ein bereits nicht mehr entschlüsselbares
+  gespeichertes Passwort löscht statt endlos erneut daran zu scheitern.
 
 ## [1.0.1] - 2026-12-01
 

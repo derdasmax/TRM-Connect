@@ -10,6 +10,59 @@ There is no v0.1 in this project's history - v0.2.0 is the first version
 that was ever actually released, and its entry below covers everything
 built before that point.
 
+## [1.1.0] - 2026-12-16
+
+### Added
+- A Discord-style titlebar (logo, clickable version badge, back/forward
+  pane navigation, a centered "Search or connect... Ctrl+K" button, an
+  update pill with a download progress ring, a transfer-count
+  indicator) and a TRM-Craft-style collapsible navigation sidebar
+  (Explorer/Sites/Transfers/Sync/Terminal/SSH-Keys/Updates/Settings,
+  Ctrl+1..8, a live connections/speed card, failed-transfer and
+  update-ready badges).
+- The running version is now visible everywhere: on the splash screen
+  (with channel and a real loading step), the titlebar badge, and a new
+  Settings -> About details card (commit hash, build date, Tauri and
+  WebView2 version, portable mode, a "copy info" button).
+- A completely overhauled, installer-window-free update flow: installs
+  switch from `perMachine` to `currentUser` and from a passive to a
+  fully `quiet` NSIS install, so there is never a visible installer
+  window again. Updates always download and verify themselves silently
+  in the background first; a configurable "Install updates" timing
+  (immediately / when no transfer is running / on close / nightly at a
+  set time) then decides when to actually apply one, always showing a
+  short countdown dialog first (which can defer or skip it, and pauses
+  any active transfers cleanly beforehand). A Windows notification
+  announces a downloaded update; a bad version that fails to start
+  cleanly twice in a row is marked bad and no longer retried
+  automatically, with a link to reinstall an older release; an install
+  still running `perMachine` gets a one-time notice pointing at a manual
+  reinstall to switch to the silent flow.
+- A server-side trash for remote deletes (Settings -> Transfers): moves
+  a deleted file or folder into a `.trm-trash` folder next to it instead
+  of removing it outright, restorable via a "Restore" context-menu
+  entry (and undoable with Ctrl+Z), auto-emptied after a configurable
+  retention period.
+- Command snippets (Settings -> Snippets): reusable shell commands, run
+  in the active connection's SSH terminal from the Command Palette, with
+  a `{{path}}` placeholder for the remote pane's current directory.
+- A native Windows tray icon: left-click toggles the main window, its
+  menu offers Open / Check for updates / Pause all / Resume all / Quit.
+  Closing the window now hides it to the tray by default instead of
+  quitting ("Keep running in the tray when closed", with a one-time
+  explanatory notice); a configurable global hotkey (default
+  Ctrl+Alt+T) toggles the window from anywhere; "Start with Windows"
+  launches it to the tray at login.
+
+### Fixed
+- The OS keyring's platform backends were never actually enabled, so
+  every saved password quietly became permanently undecryptable after
+  any restart (manifesting as a constant "Re-enter password" prompt).
+  Enabled the real per-OS backends, added a self-test, a
+  DPAPI-protected key-file fallback for when the keyring itself is
+  unavailable, and a one-time cleanup for any secret an older install
+  already couldn't decrypt.
+
 ## [1.0.2] - 2026-12-15
 
 ### Added
@@ -182,6 +235,67 @@ Jede Version oben ist zuerst auf Englisch und dann auf Deutsch angegeben.
 In der Geschichte dieses Projekts gibt es keine v0.1 - v0.2.0 ist die
 erste tatsächlich veröffentlichte Version; ihr Eintrag oben umfasst
 alles, was bis zu diesem Zeitpunkt gebaut wurde.
+
+## [1.1.0] - 2026-12-16
+
+### Neu
+- Eine Discord-artige Titelleiste (Logo, klickbares Versions-Badge,
+  Vor/Zurück-Navigation für den Bereich, ein zentrierter
+  "Suchen oder verbinden... Strg+K"-Button, eine Update-Pille mit
+  Download-Fortschrittsring, eine Übertragungszähler-Anzeige) und eine
+  einklappbare Navigationsleiste im TRM-Craft-Stil (Explorer, Server,
+  Übertragungen, Sync, Terminal, SSH-Schlüssel, Updates, Einstellungen,
+  Strg+1..8, eine Live-Karte für Verbindungen/Geschwindigkeit sowie
+  Badges für fehlgeschlagene Übertragungen und bereite Updates).
+- Die laufende Version ist jetzt überall sichtbar: auf dem Splashscreen
+  (mit Kanal und echtem Ladeschritt), im Titelleisten-Badge und in einer
+  neuen Detailkarte unter Einstellungen → Info (Commit-Hash, Build-Datum,
+  Tauri- und WebView2-Version, portabler Modus, ein "Infos kopieren"-Button).
+- Ein komplett überarbeiteter Update-Ablauf ganz ohne Installationsfenster:
+  Installationen wechseln von `perMachine` zu `currentUser` und von einer
+  passiven zu einer vollständig stillen (`quiet`) NSIS-Installation, sodass
+  nie wieder ein Installationsfenster erscheint. Updates werden immer
+  zuerst still im Hintergrund heruntergeladen und signaturgeprüft; ein
+  konfigurierbarer Installationszeitpunkt ("Updates installieren": sofort /
+  wenn keine Übertragung läuft / beim Schließen / nachts zu einer festen
+  Zeit) entscheidet dann, wann es tatsächlich angewendet wird - stets mit
+  einem kurzen Countdown-Dialog davor (der es verschieben oder überspringen
+  kann und laufende Übertragungen vorher sauber pausiert). Eine
+  Windows-Benachrichtigung meldet ein heruntergeladenes Update; eine
+  Version, die zweimal hintereinander nicht sauber startet, wird als
+  fehlerhaft markiert und nicht mehr automatisch erneut versucht, mit
+  einem Link zur Neuinstallation einer älteren Version; eine noch
+  `perMachine` installierte Version erhält einen einmaligen Hinweis auf
+  eine manuelle Neuinstallation, um auf den stillen Ablauf umzusteigen.
+- Ein serverseitiger Papierkorb für Remote-Löschungen (Einstellungen →
+  Übertragungen): verschiebt eine gelöschte Datei oder einen Ordner in
+  einen `.trm-trash`-Ordner daneben statt sie sofort zu entfernen,
+  wiederherstellbar über einen "Wiederherstellen"-Eintrag im Kontextmenü
+  (und rückgängig machbar mit Strg+Z), automatisch geleert nach einer
+  konfigurierbaren Aufbewahrungsdauer.
+- Befehls-Snippets (Einstellungen → Snippets): wiederverwendbare
+  Shell-Befehle, ausgeführt im Terminal der aktiven Verbindung über die
+  Befehlspalette, mit einem `{{path}}`-Platzhalter für das aktuelle
+  Verzeichnis des Remote-Bereichs.
+- Ein natives Windows-Tray-Symbol: Linksklick blendet das Hauptfenster
+  ein/aus, das Menü bietet Öffnen / Nach Updates suchen / Alle pausieren /
+  Alle fortsetzen / Beenden. Das Schließen des Fensters blendet es nun
+  standardmäßig in den Infobereich aus, statt die App zu beenden
+  ("Im Infobereich weiterlaufen, wenn geschlossen", mit einem einmaligen
+  erklärenden Hinweis); ein konfigurierbarer globaler Hotkey (Standard
+  Strg+Alt+T) blendet das Fenster von überall ein/aus; "Mit Windows
+  starten" startet die App beim Anmelden in den Infobereich.
+
+### Behoben
+- Die betriebssystemspezifischen Schlüsselbund-Backends wurden nie
+  tatsächlich aktiviert, sodass jedes gespeicherte Passwort nach jedem
+  Neustart dauerhaft nicht mehr entschlüsselbar wurde (sichtbar als
+  ständige "Passwort erneut eingeben"-Abfrage). Die echten
+  betriebssystemspezifischen Backends wurden aktiviert, ein Selbsttest,
+  ein DPAPI-geschützter Schlüsseldatei-Fallback für einen nicht
+  verfügbaren Schlüsselbund sowie eine einmalige Bereinigung für bereits
+  nicht mehr entschlüsselbare Passwörter aus einer älteren Installation
+  hinzugefügt.
 
 ## [1.0.2] - 2026-12-15
 

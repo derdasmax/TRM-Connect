@@ -52,6 +52,7 @@ export const api = {
    *  or passwords) to `destination` for the user to attach to a bug report. */
   exportDiagnostics: (destination: string) => invoke<void>("export_diagnostics", { destination }),
   getDiagnosticsInfo: () => invoke<DiagnosticsInfo>("get_diagnostics_info"),
+  isPerMachineInstall: () => invoke<boolean>("is_per_machine_install"),
 
   // -- Quick access ----------------------------------------------------
   knownFolders: () => invoke<KnownFolders>("known_folders"),
@@ -93,7 +94,9 @@ export const api = {
    *  shell ends. */
   // -- Beta update channel (separate from the stable JS updater flow) --
   checkBetaUpdate: () => invoke<{ id: string; version: string; body: string | null; date: string | null } | null>("check_beta_update"),
-  downloadAndInstallBetaUpdate: (id: string) => invoke<void>("download_and_install_beta_update", { id }),
+  downloadBetaUpdate: (id: string) => invoke<void>("download_beta_update", { id }),
+  installBetaUpdate: (id: string, restartAfterInstall: boolean) =>
+    invoke<void>("install_beta_update", { id, restartAfterInstall }),
 
   openTerminal: (connectionId: string, cols: number, rows: number) =>
     invoke<string>("open_terminal", { connectionId, cols, rows }),

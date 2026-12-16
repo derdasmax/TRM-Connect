@@ -37,6 +37,32 @@ interface SettingsState {
   /** "beta" also checks GitHub pre-releases (via a separate latest-beta.json
    *  feed), not just stable releases. */
   updateChannel: "stable" | "beta";
+  /** How often the silent background check runs, in hours. */
+  updateCheckIntervalHours: number;
+  /** When a silently pre-downloaded update actually gets installed:
+   *  "immediately" prompts right after the download finishes, "whenIdle"
+   *  waits until no transfer is running, "onClose" installs as the app is
+   *  about to quit, "nightly" waits for `nightlyUpdateTime` the next time
+   *  it occurs. All four still show the countdown dialog first. */
+  updateInstallTiming: "immediately" | "whenIdle" | "onClose" | "nightly";
+  /** 24h "HH:mm" local time used when `updateInstallTiming === "nightly"`. */
+  nightlyUpdateTime: string;
+  /** Whether the app restarts itself right after a silent install finishes,
+   *  vs. just applying it the next time the user quits and reopens. */
+  autoRestartAfterUpdate: boolean;
+  /** The version this install last confirmed it booted into successfully -
+   *  used only to detect a bad update (see `pendingUpdateBootAttempts`). */
+  lastKnownGoodVersion: string | null;
+  /** Set right before relaunching into a freshly installed update, cleared
+   *  once that version finishes starting up cleanly. If it is still set
+   *  the *next* time this same version starts, that means the previous
+   *  attempt crashed before confirming - see `confirmBootSuccess`. */
+  pendingUpdateVersion: string | null;
+  pendingUpdateBootAttempts: number;
+  /** Set once a version has failed to confirm a clean boot twice in a row;
+   *  shown in Settings -> Updates with a link to reinstall an older,
+   *  known-good release from GitHub. */
+  badUpdateVersion: string | null;
 
   quickAccessPins: QuickAccessPin[];
   quickAccessVisible: boolean;
@@ -66,6 +92,19 @@ interface SettingsState {
   setSkippedUpdateVersion: (v: string | null) => void;
   setUpdateChannel: (v: "stable" | "beta") => void;
   setNavSidebarExpanded: (v: boolean) => void;
+  setUpdateCheckIntervalHours: (v: number) => void;
+  setUpdateInstallTiming: (v: SettingsState["updateInstallTiming"]) => void;
+  setNightlyUpdateTime: (v: string) => void;
+  setAutoRestartAfterUpdate: (v: boolean) => void;
+  setPendingUpdateVersion: (v: string | null) => void;
+  /** Called once this run of the app has confirmed it started up cleanly -
+   *  records this version as known-good and resets the crash counter. */
+  confirmBootSuccess: (version: string) => void;
+  /** Called at startup when `pendingUpdateVersion` is already this run's
+   *  version, i.e. the *previous* run never confirmed success. Returns
+   *  true once that has happened twice, marking the version bad. */
+  registerBootAttempt: (version: string) => boolean;
+  clearBadUpdateVersion: () => void;
 
   setQuickAccessPins: (pins: QuickAccessPin[]) => void;
   addQuickAccessPin: (pin: QuickAccessPin) => void;
@@ -96,6 +135,14 @@ export const useSettingsStore = create<SettingsState>()(
       externalEditorPath: "",
       skippedUpdateVersion: null,
       updateChannel: "stable",
+      updateCheckIntervalHours: 4,
+      updateInstallTiming: "whenIdle",
+      nightlyUpdateTime: "03:00",
+      autoRestartAfterUpdate: true,
+      lastKnownGoodVersion: null,
+      pendingUpdateVersion: null,
+      pendingUpdateBootAttempts: 0,
+      badUpdateVersion: null,
 
       quickAccessPins: defaultQuickAccessPins(),
       quickAccessVisible: true,
@@ -119,6 +166,27 @@ export const useSettingsStore = create<SettingsState>()(
       setSkippedUpdateVersion: (skippedUpdateVersion) => set({ skippedUpdateVersion }),
       setUpdateChannel: (updateChannel) => set({ updateChannel }),
       setNavSidebarExpanded: (navSidebarExpanded) => set({ navSidebarExpanded }),
+      setUpdateCheckIntervalHours: (v) => set({ updateCheckIntervalHours: Math.max(1, Math.min(24, v)) }),
+      setUpdateInstallTiming: (updateInstallTiming) => set({ updateInstallTiming }),
+      setNightlyUpdateTime: (nightlyUpdateTime) => set({ nightlyUpdateTime }),
+      setAutoRestartAfterUpdate: (autoRestartAfterUpdate) => set({ autoRestartAfterUpdate }),
+      setPendingUpdateVersion: (pendingUpdateVersion) => set({ pendingUpdateVersion, pendingUpdateBootAttempts: 0 }),
+      confirmBootSuccess: (version) =>
+        set({ lastKnownGoodVersion: version, pendingUpdateVersion: null, pendingUpdateBootAttempts: 0 }),
+      registerBootAttempt: (version) => {
+        let becameBad = false;
+        set((s) => {
+          if (s.pendingUpdateVersion !== version) return {};
+          const attempts = s.pendingUpdateBootAttempts + 1;
+          if (attempts >= 2) {
+            becameBad = true;
+            return { pendingUpdateBootAttempts: attempts, badUpdateVersion: version, pendingUpdateVersion: null };
+          }
+          return { pendingUpdateBootAttempts: attempts };
+        });
+        return becameBad;
+      },
+      clearBadUpdateVersion: () => set({ badUpdateVersion: null }),
 
       setQuickAccessPins: (quickAccessPins) => set({ quickAccessPins }),
       addQuickAccessPin: (pin) => set((s) => ({ quickAccessPins: [...s.quickAccessPins, pin] })),
@@ -143,7 +211,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "trm-connect.settings",
-      version: 7,
+      version: 8,
       migrate: migrateSettings,
     },
   ),
@@ -161,6 +229,9 @@ export const useSettingsStore = create<SettingsState>()(
 // defaults to "system" (same first-run behavior, just now explicit).
 // v5 -> v6: introduces skip-this-version and the update channel setting.
 // v6 -> v7: introduces the configurable parallel-transfer count.
+// v7 -> v8: introduces silent-update scheduling (check interval, install
+// timing, nightly time, auto-restart) and update-crash / session-restore
+// bookkeeping.
 // Exported (rather than inlined in the `persist` config above) so it can
 // be unit-tested directly against a fake pre-migration state, without
 // spinning up the whole store.
@@ -179,6 +250,14 @@ export function migrateSettings(persisted: unknown): SettingsState {
   if (!state.updateChannel) state.updateChannel = "stable";
   if (!state.maxConcurrentTransfers) state.maxConcurrentTransfers = 3;
   if (state.navSidebarExpanded === undefined) state.navSidebarExpanded = true;
+  if (!state.updateCheckIntervalHours) state.updateCheckIntervalHours = 4;
+  if (!state.updateInstallTiming) state.updateInstallTiming = "whenIdle";
+  if (!state.nightlyUpdateTime) state.nightlyUpdateTime = "03:00";
+  if (state.autoRestartAfterUpdate === undefined) state.autoRestartAfterUpdate = true;
+  if (state.lastKnownGoodVersion === undefined) state.lastKnownGoodVersion = null;
+  if (state.pendingUpdateVersion === undefined) state.pendingUpdateVersion = null;
+  if (state.pendingUpdateBootAttempts === undefined) state.pendingUpdateBootAttempts = 0;
+  if (state.badUpdateVersion === undefined) state.badUpdateVersion = null;
   return state;
 }
 

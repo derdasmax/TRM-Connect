@@ -72,3 +72,40 @@ pub async fn export_diagnostics(app: AppHandle, destination: String) -> Result<(
     zip.finish().map_err(|e| e.to_string())?;
     Ok(())
 }
+
+/// Whether this install looks like it was done `perMachine` (under Program
+/// Files, needing admin to install or update) rather than `currentUser`
+/// (under the user's own AppData, which is what lets updates install
+/// silently without a UAC prompt - see tauri.conf.json's `nsis.installMode`
+/// and the `updater.windows.installMode: "quiet"` it pairs with). An
+/// install from before that switch stays perMachine forever since NSIS
+/// never migrates an existing install's mode on update; Settings -> Updates
+/// uses this to point such installs at a manual one-time reinstall instead
+/// of silently failing to update them. Detected by path rather than a
+/// registry lookup - simple, and the only thing that actually determines
+/// whether the running binary needs admin rights to overwrite itself.
+#[tauri::command]
+pub fn is_per_machine_install() -> bool {
+    if cfg!(not(target_os = "windows")) {
+        return false;
+    }
+    std::env::current_exe()
+        .map(|p| {
+            let s = p.to_string_lossy().to_lowercase();
+            s.contains("program files")
+        })
+        .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn per_machine_detection_is_always_false_off_windows() {
+        // The real "under Program Files" check only exists on Windows -
+        // everywhere else this can only ever be a perUser-equivalent
+        // install, so it must short-circuit to false regardless of path.
+        assert!(!is_per_machine_install());
+    }
+}

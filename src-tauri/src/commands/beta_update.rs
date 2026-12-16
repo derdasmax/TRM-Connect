@@ -19,7 +19,12 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 const BETA_ENDPOINT: &str = "https://github.com/derdasmax/TRM-Connect/releases/download/latest-beta/latest-beta.json";
 
 pub struct BetaUpdateState {
-    pending: tokio::sync::Mutex<HashMap<String, Update>>,
+    /// Each pending update, plus its downloaded installer bytes once
+    /// `download_beta_update` has fetched and signature-verified them -
+    /// kept separately from the stable channel's `Update.download()` /
+    /// `.install()` split only because the beta path has no JS-side
+    /// `Update` resource to call those on directly (see module docs).
+    pending: tokio::sync::Mutex<HashMap<String, (Update, Option<Vec<u8>>)>>,
 }
 
 impl BetaUpdateState {
@@ -59,29 +64,32 @@ pub async fn check_beta_update(
         body: update.body.clone(),
         date: update.date.map(|d| d.to_string()),
     };
-    state.pending.lock().await.insert(id, update);
+    state.pending.lock().await.insert(id, (update, None));
     Ok(Some(info))
 }
 
-/// Downloads and installs a beta update previously returned by
-/// `check_beta_update`. Progress is reported via `beta-update://progress`
-/// events (`{ chunk, total }`), mirroring how the stable channel's JS
-/// `downloadAndInstall` callback already reports it.
+/// Downloads and signature-verifies a pending beta update's installer into
+/// memory without installing it, so the app can fetch it silently in the
+/// background and only install later (per the configured install-timing
+/// setting). Progress is reported via `beta-update://progress` events
+/// (`{ chunk, total }`), mirroring the stable channel's JS `download`
+/// callback.
 #[tauri::command]
-pub async fn download_and_install_beta_update(
+pub async fn download_beta_update(
     app: AppHandle,
     state: State<'_, BetaUpdateState>,
     id: String,
 ) -> Result<(), String> {
-    let update = state
-        .pending
-        .lock()
-        .await
-        .remove(&id)
-        .ok_or_else(|| "this beta update is no longer pending - check again".to_string())?;
+    let update = {
+        let pending = state.pending.lock().await;
+        let (update, _) = pending
+            .get(&id)
+            .ok_or_else(|| "this beta update is no longer pending - check again".to_string())?;
+        update.clone()
+    };
 
-    update
-        .download_and_install(
+    let bytes = update
+        .download(
             move |chunk_len, content_length| {
                 let _ = app.emit(
                     "beta-update://progress",
@@ -91,5 +99,34 @@ pub async fn download_and_install_beta_update(
             || {},
         )
         .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(entry) = state.pending.lock().await.get_mut(&id) {
+        entry.1 = Some(bytes);
+    }
+    Ok(())
+}
+
+/// Installs a beta update previously fetched by `download_beta_update`.
+/// `restart_after_install` mirrors the JS updater's `InstallOptions` -
+/// `false` lets the caller show its own "restart now" prompt instead of
+/// the installer silently relaunching the app immediately.
+#[tauri::command]
+pub async fn install_beta_update(
+    state: State<'_, BetaUpdateState>,
+    id: String,
+    restart_after_install: bool,
+) -> Result<(), String> {
+    let (update, bytes) = state
+        .pending
+        .lock()
+        .await
+        .remove(&id)
+        .ok_or_else(|| "this beta update is no longer pending - check again".to_string())?;
+    let bytes = bytes.ok_or_else(|| "call download_beta_update before installing".to_string())?;
+
+    update
+        .restart_after_install(restart_after_install)
+        .install(&bytes)
         .map_err(|e| e.to_string())
 }

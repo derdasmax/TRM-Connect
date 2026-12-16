@@ -58,7 +58,7 @@
     "windows": {
       "nsis": {
         "displayLanguageSelector": false,
-        "installMode": "perMachine",
+        "installMode": "currentUser",
         "languages": ["English", "German"],
         "installerIcon": "icons/icon.ico",
         "headerImage": "icons/installer-header.bmp",
@@ -81,7 +81,7 @@
         "https://github.com/derdasmax/TRM-Connect/releases/latest/download/latest.json"
       ],
       "windows": {
-        "installMode": "passive"
+        "installMode": "quiet"
       },
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM2RkVFQUQ5MjI4M0EyNjMKUldSam9vTWkyZXIrTnJqNjEzNTBGS05wL3ZsUzlRZUFIbUVZSlJsdU9QSEJYdTlxQXBXUi9KTmIK"
     }

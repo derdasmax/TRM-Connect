@@ -42,6 +42,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 apply_rounded_corners(&window);
@@ -132,6 +133,7 @@ pub fn run() {
             commands::portable::set_portable_mode,
             commands::diagnostics::export_diagnostics,
             commands::diagnostics::get_diagnostics_info,
+            commands::diagnostics::is_per_machine_install,
             commands::ssh_keys::list_ssh_keys,
             commands::ssh_keys::generate_ssh_key,
             commands::ssh_keys::import_ssh_key,
@@ -162,7 +164,8 @@ pub fn run() {
             commands::config_export::export_config,
             commands::config_export::import_config,
             commands::beta_update::check_beta_update,
-            commands::beta_update::download_and_install_beta_update,
+            commands::beta_update::download_beta_update,
+            commands::beta_update::install_beta_update,
             commands::browse::read_text_preview,
             commands::browse::write_text_file,
             commands::browse::quick_look_save_remote,

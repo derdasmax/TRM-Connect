@@ -25,6 +25,8 @@ import { useTransferStore } from "./store/useTransferStore";
 import { useUiStore } from "./store/useUiStore";
 import { useUpdateStore } from "./store/useUpdateStore";
 import { useWhatsNewStore } from "./store/useWhatsNewStore";
+import { startUpdateScheduler } from "./lib/updateScheduler";
+import { UpdateCountdownDialog } from "./components/layout/UpdateCountdownDialog";
 
 export default function App() {
   const [appReady, setAppReady] = useState(false);
@@ -90,6 +92,33 @@ export default function App() {
     });
   }, [showSplash]);
 
+  useEffect(() => startUpdateScheduler(), []);
+
+  useEffect(() => {
+    // Rollback detection: `pendingUpdateVersion` is only ever set right
+    // before a silent update install relaunches into this exact version
+    // (see useUpdateStore.install). If it's still set the next time THIS
+    // version starts, the previous attempt never got far enough to
+    // confirm success - i.e. it crashed. Two such attempts in a row marks
+    // the version "bad" (surfaced in Settings -> Updates) instead of
+    // retrying forever.
+    let timeoutId: number | undefined;
+    let cancelled = false;
+    void getAppVersion().then((appVersion) => {
+      if (cancelled || !appVersion || appVersion === "dev") return;
+      const { pendingUpdateVersion, registerBootAttempt, confirmBootSuccess } = useSettingsStore.getState();
+      if (pendingUpdateVersion === appVersion && registerBootAttempt(appVersion)) return;
+      // A few seconds of staying up counts as "booted cleanly" - long
+      // enough to rule out an immediate startup crash, short enough to
+      // still run on every normal launch without the user noticing.
+      timeoutId = window.setTimeout(() => confirmBootSuccess(appVersion), 5000);
+    });
+    return () => {
+      cancelled = true;
+      if (timeoutId) window.clearTimeout(timeoutId);
+    };
+  }, []);
+
   return (
     <div className="flex h-screen flex-col text-zinc-200">
       {showSplash && (
@@ -120,6 +149,7 @@ export default function App() {
       <SettingsModal open={settingsModalOpen} onClose={() => useUiStore.getState().closeSettingsModal()} />
       <TransferHistoryModal open={historyModalOpen} onClose={() => useUiStore.getState().closeHistoryModal()} />
       <CommandPalette />
+      <UpdateCountdownDialog />
       <ToastContainer />
       {whatsNew && (
         <WhatsNewModal version={whatsNew.version} notes={whatsNew.notes} onClose={() => setWhatsNew(null)} />

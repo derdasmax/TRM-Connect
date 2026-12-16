@@ -14,7 +14,14 @@ export type UpdateStatus =
    *  Settings > Updates themselves. */
   | "skipped"
   | "downloading"
-  | "ready"
+  /** Downloaded and signature-verified, waiting for the configured
+   *  install-timing moment (or the countdown dialog) before `install()`
+   *  actually runs - there is deliberately no visible installer window at
+   *  any point in this flow; see Settings -> Updates for the timing. */
+  | "downloaded"
+  /** `install()` is running. On Windows this normally ends the process
+   *  before this state is ever seen for long. */
+  | "installing"
   | "up-to-date"
   /** The update feed exists in config but GitHub has no published release yet. */
   | "no-release"
@@ -63,8 +70,12 @@ interface UpdateState {
   errorMessage: string | null;
   /** Raw error text from the updater plugin, for the "Details" disclosure. */
   errorDetail: string | null;
+  /** Whether the countdown dialog should be shown right now - set by the
+   *  update scheduler (see `src/lib/updateScheduler.ts`) once a silently
+   *  downloaded update reaches its configured install moment. */
+  countdownOpen: boolean;
   /** The live `Update` handle from the last successful stable-channel
-   *  check - kept around only so `downloadAndInstall` can be called on it
+   *  check - kept around only so `download`/`install` can be called on it
    *  later; never read by the UI directly. */
   _update: Update | null;
   /** Set instead of `_update` when the pending update came from the beta
@@ -74,7 +85,14 @@ interface UpdateState {
   /** `silent`: background check on startup - a failure leaves the state
    *  idle instead of showing an error nobody asked for. */
   check: (opts?: { silent?: boolean }) => Promise<void>;
-  downloadAndInstall: () => Promise<void>;
+  /** Silently downloads and signature-verifies the pending update without
+   *  installing it. Safe to call repeatedly; a no-op once already
+   *  "downloaded" or "installing". */
+  predownload: () => Promise<void>;
+  /** Actually applies a downloaded update. `restartAfterInstall` defaults
+   *  to the user's "auto-restart after update" setting. On Windows this
+   *  normally exits the app immediately on success. */
+  install: (opts?: { restartAfterInstall?: boolean }) => Promise<void>;
   relaunch: () => Promise<void>;
   reset: () => void;
   /** "Skip this version" - persists so it stays skipped across restarts,
@@ -82,6 +100,7 @@ interface UpdateState {
   skipVersion: () => void;
   /** "Install anyway" on a version that was previously skipped. */
   installSkipped: () => void;
+  setCountdownOpen: (open: boolean) => void;
 }
 
 export const useUpdateStore = create<UpdateState>()((set, get) => ({
@@ -93,6 +112,7 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
   downloadSizeBytes: null,
   errorMessage: null,
   errorDetail: null,
+  countdownOpen: false,
   _update: null,
   _betaUpdateId: null,
 
@@ -145,10 +165,11 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
     }
   },
 
-  downloadAndInstall: async () => {
-    const { _update: update, _betaUpdateId: betaUpdateId, version, releaseNotes } = get();
+  predownload: async () => {
+    const { status, _update: update, _betaUpdateId: betaUpdateId } = get();
     if (!update && !betaUpdateId) return;
-    set({ status: "downloading", downloadProgress: 0 });
+    if (status === "downloaded" || status === "installing") return;
+    set({ status: "downloading", downloadProgress: 0, errorMessage: null, errorDetail: null });
     let contentLength = 0;
     let downloaded = 0;
     try {
@@ -161,12 +182,12 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
           }
         });
         try {
-          await api.downloadAndInstallBetaUpdate(betaUpdateId);
+          await api.downloadBetaUpdate(betaUpdateId);
         } finally {
           unlisten();
         }
       } else if (update) {
-        await update.downloadAndInstall((event) => {
+        await update.download((event) => {
           switch (event.event) {
             case "Started":
               contentLength = event.data.contentLength ?? 0;
@@ -184,12 +205,35 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
           }
         });
       }
+      set({ status: "downloaded" });
+    } catch (e) {
+      const raw = String(e);
+      set({ status: "error", errorMessage: describeUpdaterError(raw).message, errorDetail: raw });
+    }
+  },
+
+  install: async (opts) => {
+    const { _update: update, _betaUpdateId: betaUpdateId, version, releaseNotes, status } = get();
+    if (status !== "downloaded") return;
+    if (!update && !betaUpdateId) return;
+    const restartAfterInstall = opts?.restartAfterInstall ?? useSettingsStore.getState().autoRestartAfterUpdate;
+    set({ status: "installing", countdownOpen: false });
+    try {
       // Carried across the relaunch so the new version's first start can
       // show "What's new" with these exact notes - see useWhatsNewStore.
       if (version) useWhatsNewStore.getState().setPending(version, releaseNotes);
-      // On Windows the passive NSIS installer usually closes the app before
-      // this line runs; if it doesn't, a restart finishes the install.
-      set({ status: "ready" });
+      // Marks this version as "attempting to boot" so App.tsx's startup
+      // effect can detect two back-to-back crashes after it - see
+      // confirmBootSuccess / registerBootAttempt in useSettingsStore.
+      if (version) useSettingsStore.getState().setPendingUpdateVersion(version);
+      if (betaUpdateId) {
+        await api.installBetaUpdate(betaUpdateId, restartAfterInstall);
+      } else if (update) {
+        await update.install({ restartAfterInstall });
+      }
+      // On Windows the quiet NSIS installer usually closes the app before
+      // this line runs; if it doesn't (restartAfterInstall: false, or a
+      // non-Windows OS), the caller is responsible for calling relaunch().
     } catch (e) {
       const raw = String(e);
       set({ status: "error", errorMessage: describeUpdaterError(raw).message, errorDetail: raw });
@@ -209,6 +253,8 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
 
   installSkipped: () => set({ status: "available" }),
 
+  setCountdownOpen: (countdownOpen) => set({ countdownOpen }),
+
   reset: () =>
     set({
       status: "idle",
@@ -219,6 +265,7 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
       downloadSizeBytes: null,
       errorMessage: null,
       errorDetail: null,
+      countdownOpen: false,
       _update: null,
       _betaUpdateId: null,
     }),

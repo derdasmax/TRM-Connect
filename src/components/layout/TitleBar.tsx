@@ -57,7 +57,7 @@ function UpdatePill() {
   const status = useUpdateStore((s) => s.status);
   const version = useUpdateStore((s) => s.version);
   const downloadProgress = useUpdateStore((s) => s.downloadProgress);
-  if (status !== "available" && status !== "downloading" && status !== "ready") return null;
+  if (status !== "available" && status !== "downloading" && status !== "downloaded" && status !== "installing") return null;
   return (
     <motion.button
       initial={{ opacity: 0, scale: 0.9 }}
@@ -68,7 +68,9 @@ function UpdatePill() {
       className="flex shrink-0 items-center gap-1.5 rounded-pill bg-accent-600/20 px-2.5 py-1 text-[11px] font-medium text-accent-300 transition-colors duration-150 ease-out hover:bg-accent-600/30"
     >
       {status === "downloading" ? <ProgressRing percent={downloadProgress} /> : <Download size={11} />}
-      {status === "ready" ? t("titleBar.restartToUpdate") : t("titleBar.updateAvailable", { version: version ?? "" })}
+      {status === "downloaded" || status === "installing"
+        ? t("titleBar.updateReady")
+        : t("titleBar.updateAvailable", { version: version ?? "" })}
     </motion.button>
   );
 }

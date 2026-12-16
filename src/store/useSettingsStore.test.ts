@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { migrateSettings } from "./useSettingsStore";
+import { migrateSettings, useSettingsStore } from "./useSettingsStore";
 
 describe("migrateSettings", () => {
   it("moves an untouched v1 'violet' default forward to the new Windows Blue default", () => {
@@ -60,5 +60,52 @@ describe("migrateSettings", () => {
   it("defaults a pre-v7 install's parallel-transfer count to 3", () => {
     const migrated = migrateSettings({ accentColor: "blue" });
     expect(migrated.maxConcurrentTransfers).toBe(3);
+  });
+
+  it("defaults a pre-v8 install's silent-update scheduling fields", () => {
+    const migrated = migrateSettings({ accentColor: "blue" });
+    expect(migrated.updateCheckIntervalHours).toBe(4);
+    expect(migrated.updateInstallTiming).toBe("whenIdle");
+    expect(migrated.nightlyUpdateTime).toBe("03:00");
+    expect(migrated.autoRestartAfterUpdate).toBe(true);
+    expect(migrated.lastKnownGoodVersion).toBeNull();
+    expect(migrated.pendingUpdateVersion).toBeNull();
+    expect(migrated.pendingUpdateBootAttempts).toBe(0);
+    expect(migrated.badUpdateVersion).toBeNull();
+  });
+});
+
+describe("update rollback detection (registerBootAttempt / confirmBootSuccess)", () => {
+  it("marks a version bad only after it fails to confirm success twice in a row", () => {
+    const { setPendingUpdateVersion, registerBootAttempt } = useSettingsStore.getState();
+
+    setPendingUpdateVersion("2.0.0");
+    expect(registerBootAttempt("2.0.0")).toBe(false); // 1st crash
+    expect(useSettingsStore.getState().badUpdateVersion).toBeNull();
+
+    expect(registerBootAttempt("2.0.0")).toBe(true); // 2nd crash in a row
+    expect(useSettingsStore.getState().badUpdateVersion).toBe("2.0.0");
+    expect(useSettingsStore.getState().pendingUpdateVersion).toBeNull();
+  });
+
+  it("clears the pending version and resets the counter once a boot is confirmed", () => {
+    const { setPendingUpdateVersion, registerBootAttempt, confirmBootSuccess } = useSettingsStore.getState();
+
+    setPendingUpdateVersion("2.1.0");
+    registerBootAttempt("2.1.0");
+    confirmBootSuccess("2.1.0");
+
+    const state = useSettingsStore.getState();
+    expect(state.lastKnownGoodVersion).toBe("2.1.0");
+    expect(state.pendingUpdateVersion).toBeNull();
+    expect(state.pendingUpdateBootAttempts).toBe(0);
+  });
+
+  it("ignores a boot attempt for a version that isn't the one pending", () => {
+    const { setPendingUpdateVersion, registerBootAttempt } = useSettingsStore.getState();
+
+    setPendingUpdateVersion("3.0.0");
+    expect(registerBootAttempt("some-other-version")).toBe(false);
+    expect(useSettingsStore.getState().pendingUpdateBootAttempts).toBe(0);
   });
 });

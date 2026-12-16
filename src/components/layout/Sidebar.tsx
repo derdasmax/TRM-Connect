@@ -147,7 +147,8 @@ export function Sidebar() {
   }, []);
 
   const expanded = manuallyExpanded && !windowNarrow;
-  const hasUpdateReady = updateStatus === "available" || updateStatus === "downloading" || updateStatus === "ready";
+  const hasUpdateReady =
+    updateStatus === "available" || updateStatus === "downloading" || updateStatus === "downloaded" || updateStatus === "installing";
   const hasFailedTransfer = useMemo(() => Object.values(tasks).some((t) => t.status === "failed"), [tasks]);
 
   const items: NavItem[] = useMemo(

@@ -1,10 +1,12 @@
-import { CheckCircle2, Download, Info, Loader2, RefreshCw, RotateCw, SkipForward, TriangleAlert } from "lucide-react";
-import { useMemo } from "react";
+import { CheckCircle2, Download, ExternalLink, Info, Loader2, RefreshCw, RotateCw, ShieldAlert, SkipForward, TriangleAlert } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button } from "../ui/Button";
-import { Select, ToggleSwitch } from "../ui/Field";
+import { Input, Select, ToggleSwitch } from "../ui/Field";
 import { useSettingsStore } from "../../store/useSettingsStore";
 import { useUpdateStore } from "../../store/useUpdateStore";
-import { isTauri } from "../../lib/api";
+import { api, isTauri } from "../../lib/api";
 import { formatBytes, formatDate } from "../../lib/format";
 import { renderMarkdownToHtml } from "../../lib/markdown";
 
@@ -13,7 +15,23 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 }
 
 export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
-  const { autoCheckForUpdates, setAutoCheckForUpdates, updateChannel, setUpdateChannel } = useSettingsStore();
+  const { t } = useTranslation();
+  const {
+    autoCheckForUpdates,
+    setAutoCheckForUpdates,
+    updateChannel,
+    setUpdateChannel,
+    updateCheckIntervalHours,
+    setUpdateCheckIntervalHours,
+    updateInstallTiming,
+    setUpdateInstallTiming,
+    nightlyUpdateTime,
+    setNightlyUpdateTime,
+    autoRestartAfterUpdate,
+    setAutoRestartAfterUpdate,
+    badUpdateVersion,
+    clearBadUpdateVersion,
+  } = useSettingsStore();
   const {
     status,
     version,
@@ -24,39 +42,93 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
     errorMessage,
     errorDetail,
     check,
-    downloadAndInstall,
+    setCountdownOpen,
     relaunch,
     skipVersion,
     installSkipped,
   } = useUpdateStore();
+  const [perMachine, setPerMachine] = useState(false);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    void api.isPerMachineInstall().then(setPerMachine).catch(() => {});
+  }, []);
 
   const releaseNotesHtml = useMemo(() => (releaseNotes ? renderMarkdownToHtml(releaseNotes) : null), [releaseNotes]);
 
+  const timingDescriptionKey: Record<"immediately" | "whenIdle" | "onClose" | "nightly", string> = {
+    immediately: "settings.updates.timingDescriptionImmediately",
+    whenIdle: "settings.updates.timingDescriptionWhenIdle",
+    onClose: "settings.updates.timingDescriptionOnClose",
+    nightly: "settings.updates.timingDescriptionNightly",
+  };
+
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeading>Updates</SectionHeading>
+      <SectionHeading>{t("settings.updates.heading")}</SectionHeading>
+
+      {badUpdateVersion && (
+        <div className="flex flex-col gap-2 rounded-card border border-red-900/40 bg-red-950/20 px-4 py-3">
+          <div className="flex items-center gap-2 text-[13px] text-red-300">
+            <ShieldAlert size={16} className="shrink-0" />
+            {t("settings.updates.badVersionWarning", { version: badUpdateVersion })}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => void openUrl("https://github.com/derdasmax/TRM-Connect/releases")}
+            >
+              <ExternalLink size={14} /> {t("settings.updates.badVersionAction")}
+            </Button>
+            <Button variant="ghost" onClick={clearBadUpdateVersion}>
+              {t("settings.updates.badVersionDismiss")}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {perMachine && (
+        <div className="flex flex-col gap-2 rounded-card border border-amber-900/40 bg-amber-950/20 px-4 py-3">
+          <div className="flex items-center gap-2 text-[13px] text-amber-300">
+            <Info size={16} className="shrink-0" />
+            {t("settings.updates.perMachineNotice")}
+          </div>
+          <Button
+            variant="secondary"
+            className="self-start"
+            onClick={() => void openUrl("https://github.com/derdasmax/TRM-Connect/releases/latest")}
+          >
+            <ExternalLink size={14} /> {t("settings.updates.perMachineAction")}
+          </Button>
+        </div>
+      )}
 
       <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-medium text-zinc-100">TRM-Connect {appVersion ?? "…"}</div>
           <div className="mt-0.5 text-[12px] text-zinc-500">
-            {status === "idle" && "Not checked yet this session."}
-            {status === "checking" && "Checking for updates…"}
-            {status === "up-to-date" && "You're on the latest version."}
-            {status === "available" && `Version ${version} is available.`}
-            {status === "skipped" && `Version ${version} is available, but you chose to skip it.`}
-            {status === "downloading" && `Downloading version ${version}…`}
-            {status === "ready" && "Update downloaded - restart to finish installing."}
-            {status === "no-release" && (errorMessage ?? "No release has been published yet.")}
-            {status === "error" && (errorMessage ?? "Couldn't check for updates.")}
+            {status === "idle" && t("settings.updates.notCheckedYet")}
+            {status === "checking" && t("settings.updates.checking")}
+            {status === "up-to-date" && t("settings.updates.upToDate")}
+            {status === "available" && t("settings.updates.available", { version })}
+            {status === "skipped" && t("settings.updates.skipped", { version })}
+            {status === "downloading" && t("settings.updates.downloading", { version })}
+            {status === "downloaded" &&
+              t("settings.updates.downloaded", {
+                version,
+                timing: t(timingDescriptionKey[updateInstallTiming], { time: nightlyUpdateTime }),
+              })}
+            {status === "installing" && t("settings.updates.installing")}
+            {status === "no-release" && (errorMessage ?? t("settings.updates.noRelease"))}
+            {status === "error" && (errorMessage ?? t("settings.updates.checkError"))}
           </div>
         </div>
         <div className="shrink-0">
-          {status === "checking" || status === "downloading" ? (
+          {status === "checking" || status === "downloading" || status === "installing" ? (
             <Loader2 size={18} className="animate-spin text-accent-400" />
           ) : status === "up-to-date" ? (
             <CheckCircle2 size={18} className="text-emerald-400" />
-          ) : status === "no-release" || status === "skipped" ? (
+          ) : status === "no-release" || status === "skipped" || status === "downloaded" ? (
             <Info size={18} className="text-zinc-400" />
           ) : status === "error" ? (
             <TriangleAlert size={18} className="text-red-400" />
@@ -66,18 +138,16 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
 
       {(status === "error" || status === "no-release") && errorDetail && (
         <details className="rounded-card border border-surface-border bg-surface-1 px-4 py-2 text-[12px] text-zinc-400">
-          <summary className="cursor-pointer select-none text-zinc-300">Details</summary>
+          <summary className="cursor-pointer select-none text-zinc-300">{t("settings.updates.details")}</summary>
           <pre className="mt-2 whitespace-pre-wrap break-all font-mono text-[11px] select-text">{errorDetail}</pre>
         </details>
       )}
 
-      {!isTauri() && (
-        <p className="text-[12px] text-zinc-500">Updates can only be checked from the installed desktop app.</p>
-      )}
+      {!isTauri() && <p className="text-[12px] text-zinc-500">{t("settings.updates.tauriOnly")}</p>}
 
-      {isTauri() && status !== "downloading" && status !== "ready" && (
+      {isTauri() && status !== "downloading" && status !== "downloaded" && status !== "installing" && (
         <Button variant="secondary" onClick={() => void check()} disabled={status === "checking"} className="self-start">
-          <RefreshCw size={14} /> Check for updates
+          <RefreshCw size={14} /> {t("settings.updates.checkNow")}
         </Button>
       )}
 
@@ -96,11 +166,8 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
             />
           )}
           <div className="flex gap-2">
-            <Button variant="primary" onClick={() => void downloadAndInstall()}>
-              <Download size={14} /> Download &amp; install
-            </Button>
             <Button variant="ghost" onClick={skipVersion}>
-              <SkipForward size={14} /> Skip this version
+              <SkipForward size={14} /> {t("settings.updates.skipVersion")}
             </Button>
           </div>
         </div>
@@ -108,7 +175,7 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
 
       {status === "skipped" && (
         <Button variant="secondary" onClick={installSkipped} className="self-start">
-          <Download size={14} /> Install anyway
+          <Download size={14} /> {t("settings.updates.installAnyway")}
         </Button>
       )}
 
@@ -121,36 +188,93 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
         </div>
       )}
 
-      {status === "ready" && (
-        <Button variant="primary" onClick={() => void relaunch()} className="self-start">
-          <RotateCw size={14} /> Restart &amp; install
+      {status === "downloaded" && (
+        <Button variant="primary" onClick={() => setCountdownOpen(true)} className="self-start">
+          <RotateCw size={14} /> {t("settings.updates.installNow")}
+        </Button>
+      )}
+
+      {status === "installing" && (
+        <Button variant="secondary" onClick={() => void relaunch()} className="self-start">
+          <RotateCw size={14} /> {t("titleBar.restartToUpdate")}
         </Button>
       )}
 
       <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-medium text-zinc-100">Check for updates automatically</div>
-          <div className="mt-0.5 text-[12px] text-zinc-500">Checks silently right after startup.</div>
+          <div className="text-[13px] font-medium text-zinc-100">{t("settings.updates.autoCheck")}</div>
+          <div className="mt-0.5 text-[12px] text-zinc-500">{t("settings.updates.autoCheckDescription")}</div>
         </div>
         <ToggleSwitch checked={autoCheckForUpdates} onChange={setAutoCheckForUpdates} />
       </div>
 
+      {autoCheckForUpdates && (
+        <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
+          <div className="min-w-0 flex-1 text-[13px] font-medium text-zinc-100">{t("settings.updates.checkInterval")}</div>
+          <Select
+            value={String(updateCheckIntervalHours)}
+            options={[1, 2, 4, 8, 12, 24].map((h) => ({
+              value: String(h),
+              label: t("settings.updates.checkIntervalHours", { count: h }),
+            }))}
+            onChange={(v) => setUpdateCheckIntervalHours(Number(v))}
+            className="w-32"
+          />
+        </div>
+      )}
+
       <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-medium text-zinc-100">Update channel</div>
-          <div className="mt-0.5 text-[12px] text-zinc-500">
-            Beta also offers pre-releases, which may be less stable.
-          </div>
+          <div className="text-[13px] font-medium text-zinc-100">{t("settings.updates.channel")}</div>
+          <div className="mt-0.5 text-[12px] text-zinc-500">{t("settings.updates.channelDescription")}</div>
         </div>
         <Select
           value={updateChannel}
           options={[
-            { value: "stable", label: "Stable" },
-            { value: "beta", label: "Beta" },
+            { value: "stable", label: t("settings.updates.stable") },
+            { value: "beta", label: t("settings.updates.beta") },
           ]}
           onChange={setUpdateChannel}
           className="w-28"
         />
+      </div>
+
+      <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] font-medium text-zinc-100">{t("settings.updates.installTiming")}</div>
+          <div className="mt-0.5 text-[12px] text-zinc-500">{t("settings.updates.installTimingDescription")}</div>
+        </div>
+        <Select
+          value={updateInstallTiming}
+          options={[
+            { value: "immediately", label: t("settings.updates.timingImmediately") },
+            { value: "whenIdle", label: t("settings.updates.timingWhenIdle") },
+            { value: "onClose", label: t("settings.updates.timingOnClose") },
+            { value: "nightly", label: t("settings.updates.timingNightly") },
+          ]}
+          onChange={setUpdateInstallTiming}
+          className="w-44"
+        />
+      </div>
+
+      {updateInstallTiming === "nightly" && (
+        <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
+          <div className="min-w-0 flex-1 text-[13px] font-medium text-zinc-100">{t("settings.updates.nightlyTime")}</div>
+          <Input
+            type="time"
+            value={nightlyUpdateTime}
+            onChange={(e) => setNightlyUpdateTime(e.target.value)}
+            className="w-28"
+          />
+        </div>
+      )}
+
+      <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] font-medium text-zinc-100">{t("settings.updates.autoRestart")}</div>
+          <div className="mt-0.5 text-[12px] text-zinc-500">{t("settings.updates.autoRestartDescription")}</div>
+        </div>
+        <ToggleSwitch checked={autoRestartAfterUpdate} onChange={setAutoRestartAfterUpdate} />
       </div>
     </div>
   );

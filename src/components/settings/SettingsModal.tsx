@@ -16,9 +16,11 @@ import {
   KeyRound,
   Layers,
   Loader2,
+  Minimize2,
   Monitor,
   Palette,
   Pin,
+  Rocket,
   Scale,
   ShieldCheck,
   Sparkles,
@@ -132,6 +134,12 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
     setUseRemoteTrash,
     trashRetentionDays,
     setTrashRetentionDays,
+    keepRunningInTray,
+    setKeepRunningInTray,
+    startWithWindows,
+    setStartWithWindows,
+    trayGlobalHotkey,
+    setTrayGlobalHotkey,
     externalEditorPath,
     setExternalEditorPath,
   } = useSettingsStore();
@@ -406,6 +414,34 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   </p>
                 </FieldRow>
               )}
+
+              <h4 className="mb-1 mt-2 font-display text-[13px] font-semibold text-zinc-300">Tray icon</h4>
+
+              <SettingsCard
+                icon={Minimize2}
+                title="Keep running in the tray when closed"
+                description="Closing the window hides TRM-Connect to the Windows tray instead of quitting, so transfers keep going. Quit from the tray icon's own menu to actually exit."
+                control={<ToggleSwitch checked={keepRunningInTray} onChange={setKeepRunningInTray} />}
+              />
+
+              <SettingsCard
+                icon={Rocket}
+                title="Start with Windows"
+                description="Launches TRM-Connect (to the tray) when you sign in."
+                control={<ToggleSwitch checked={startWithWindows} onChange={setStartWithWindows} />}
+              />
+
+              <FieldRow label="Global hotkey">
+                <Input
+                  value={trayGlobalHotkey}
+                  onChange={(e) => setTrayGlobalHotkey(e.target.value)}
+                  placeholder="CommandOrControl+Alt+T"
+                  className="w-56 font-mono text-[12px]"
+                />
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  Shows or hides the window from anywhere, e.g. "CommandOrControl+Alt+T". Clear it to disable.
+                </p>
+              </FieldRow>
             </div>
           )}
 

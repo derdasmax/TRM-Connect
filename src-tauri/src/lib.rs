@@ -2,7 +2,11 @@ mod commands;
 mod state;
 
 use state::AppState;
-use tauri::{Emitter, Manager};
+use tauri::{
+    menu::{MenuBuilder, MenuItemBuilder},
+    tray::TrayIconBuilder,
+    Emitter, Manager,
+};
 use trm_core::transfer::EngineEvent;
 
 /// `decorations: false` (custom titlebar) drops the native frame entirely on
@@ -43,6 +47,8 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 apply_rounded_corners(&window);
@@ -118,6 +124,81 @@ pub fn run() {
 
             app.manage(state);
             app.manage(commands::beta_update::BetaUpdateState::new());
+            app.manage(commands::tray::TrayState::new());
+
+            // The tray icon reuses the app's own window icon (set in
+            // tauri.conf.json's `bundle.icon`) rather than a second asset -
+            // one less thing to keep in sync, and Windows scales it down
+            // for the notification area fine on its own.
+            let open_item = MenuItemBuilder::with_id("open", "Open TRM-Connect").build(app)?;
+            let check_updates_item = MenuItemBuilder::with_id("check-updates", "Check for updates").build(app)?;
+            let pause_all_item = MenuItemBuilder::with_id("pause-all", "Pause all transfers").build(app)?;
+            let resume_all_item = MenuItemBuilder::with_id("resume-all", "Resume all transfers").build(app)?;
+            let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
+            let tray_menu = MenuBuilder::new(app)
+                .item(&open_item)
+                .separator()
+                .item(&check_updates_item)
+                .item(&pause_all_item)
+                .item(&resume_all_item)
+                .separator()
+                .item(&quit_item)
+                .build()?;
+
+            TrayIconBuilder::with_id("main")
+                .icon(app.default_window_icon().cloned().ok_or("no default window icon")?)
+                .tooltip("TRM-Connect")
+                .menu(&tray_menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "open" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                    }
+                    "check-updates" => {
+                        let _ = app.emit("tray://check-updates", ());
+                    }
+                    "pause-all" => {
+                        let _ = app.emit("tray://pause-all-transfers", ());
+                    }
+                    "resume-all" => {
+                        let _ = app.emit("tray://resume-all-transfers", ());
+                    }
+                    "quit" => {
+                        app.state::<commands::tray::TrayState>().request_quit();
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.close();
+                        } else {
+                            app.exit(0);
+                        }
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let tauri::tray::TrayIconEvent::Click {
+                        button: tauri::tray::MouseButton::Left,
+                        button_state: tauri::tray::MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(window) = app.get_webview_window("main") {
+                            let visible = window.is_visible().unwrap_or(false);
+                            if visible {
+                                let _ = window.hide();
+                            } else {
+                                let _ = window.show();
+                                let _ = window.unminimize();
+                                let _ = window.set_focus();
+                            }
+                        }
+                    }
+                })
+                .build(app)?;
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -134,6 +215,8 @@ pub fn run() {
             commands::diagnostics::export_diagnostics,
             commands::diagnostics::get_diagnostics_info,
             commands::diagnostics::is_per_machine_install,
+            commands::tray::take_quit_requested,
+            commands::tray::set_tray_tooltip,
             commands::ssh_keys::list_ssh_keys,
             commands::ssh_keys::generate_ssh_key,
             commands::ssh_keys::import_ssh_key,

@@ -5,6 +5,11 @@
     "resolvingHome": "Ermittle Basisordner…",
     "ready": "Bereit"
   },
+  "tray": {
+    "firstUseTitle": "Läuft weiter",
+    "firstUseMessage": "TRM-Connect läuft weiter im Infobereich, damit Übertragungen fertig werden können - über das Symbol wieder öffnen, oder in den Einstellungen abschalten.",
+    "confirmQuitWithTransfers": "Es laufen noch Übertragungen. Trotzdem beenden?"
+  },
   "updateCountdown": {
     "title": "Bereit, Version {{version}} zu installieren",
     "body": "Installiert automatisch in {{seconds}}s - ohne Neustart-Dialog, ohne Installationsfenster.",

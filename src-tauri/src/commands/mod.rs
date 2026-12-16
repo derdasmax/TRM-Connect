@@ -12,3 +12,4 @@ pub mod ssh_keys;
 pub mod sync;
 pub mod terminal;
 pub mod transfer;
+pub mod tray;

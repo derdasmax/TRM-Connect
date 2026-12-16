@@ -1,9 +1,11 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
-import { isTauri } from "./api";
+import { api, isTauri } from "./api";
 import { useUpdateStore } from "../store/useUpdateStore";
 import { useSettingsStore } from "../store/useSettingsStore";
 import { useTransferStore } from "../store/useTransferStore";
+import { useToastStore } from "../store/useToastStore";
 import { i18next } from "../i18n";
 
 /** Best-effort toast in the Windows notification center once an update has
@@ -141,22 +143,58 @@ export function startUpdateScheduler(): () => void {
   let closeUnlisten: (() => void) | null = null;
   void getCurrentWindow()
     .onCloseRequested(async (event) => {
+      // Closing the window (the titlebar's own close button, Alt+F4, ...)
+      // just hides it to the tray by default - only the tray menu's own
+      // "Quit" (which sets this flag before asking the window to close,
+      // see commands/tray.rs) or turning the setting off actually exits.
+      const quitRequested = await api.takeQuitRequested().catch(() => false);
+      if (!quitRequested && useSettingsStore.getState().keepRunningInTray) {
+        event.preventDefault();
+        await getCurrentWindow()
+          .hide()
+          .catch(() => {});
+        if (!useSettingsStore.getState().trayFirstUseNoticeShown) {
+          useSettingsStore.getState().setTrayFirstUseNoticeShown(true);
+          useToastStore.getState().push({
+            kind: "info",
+            title: i18next.t("tray.firstUseTitle"),
+            message: i18next.t("tray.firstUseMessage"),
+          });
+        }
+        return;
+      }
+
       const { status, install } = useUpdateStore.getState();
       const timing = useSettingsStore.getState().updateInstallTiming;
-      if (status !== "downloaded" || timing !== "onClose") return;
-      event.preventDefault();
-      await useTransferStore
-        .getState()
-        .pauseAll()
-        .catch(() => {});
-      await install();
-      // On a platform/mode where `install()` doesn't exit the process on
-      // its own (non-Windows, or if auto-restart is off), the window's
-      // close is otherwise silently swallowed by `preventDefault` above -
-      // finish what the user asked for by actually closing it.
-      await getCurrentWindow()
-        .destroy()
-        .catch(() => {});
+      if (status === "downloaded" && timing === "onClose") {
+        event.preventDefault();
+        await useTransferStore
+          .getState()
+          .pauseAll()
+          .catch(() => {});
+        await install();
+        // On a platform/mode where `install()` doesn't exit the process on
+        // its own (non-Windows, or if auto-restart is off), the window's
+        // close is otherwise silently swallowed by `preventDefault` above -
+        // finish what the user asked for by actually closing it.
+        await getCurrentWindow()
+          .destroy()
+          .catch(() => {});
+        return;
+      }
+
+      if (!noActiveTransfers()) {
+        event.preventDefault();
+        const confirmed = await ask(i18next.t("tray.confirmQuitWithTransfers"), {
+          title: "TRM-Connect",
+          kind: "warning",
+        }).catch(() => false);
+        if (confirmed) {
+          await getCurrentWindow()
+            .destroy()
+            .catch(() => {});
+        }
+      }
     })
     .then((fn) => {
       closeUnlisten = fn;

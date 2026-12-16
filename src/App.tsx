@@ -26,6 +26,7 @@ import { useUiStore } from "./store/useUiStore";
 import { useUpdateStore } from "./store/useUpdateStore";
 import { useWhatsNewStore } from "./store/useWhatsNewStore";
 import { startUpdateScheduler } from "./lib/updateScheduler";
+import { initTray } from "./lib/tray";
 import { UpdateCountdownDialog } from "./components/layout/UpdateCountdownDialog";
 
 export default function App() {
@@ -93,6 +94,7 @@ export default function App() {
   }, [showSplash]);
 
   useEffect(() => startUpdateScheduler(), []);
+  useEffect(() => initTray(), []);
 
   useEffect(() => {
     // Rollback detection: `pendingUpdateVersion` is only ever set right

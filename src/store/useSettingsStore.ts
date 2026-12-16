@@ -36,6 +36,19 @@ interface SettingsState {
   /** User-editable reusable shell commands, run in the active SSH terminal
    *  from the Command Palette or Settings -> Snippets - see `src/lib/snippets.ts`. */
   commandSnippets: CommandSnippet[];
+  /** Closing the window hides it to the tray instead of quitting - only
+   *  the tray menu's own "Quit" (or this being off) actually exits. */
+  keepRunningInTray: boolean;
+  /** Mirrors the OS autostart entry (tauri-plugin-autostart) - kept here
+   *  too so Settings can show its state without an async round-trip on
+   *  every render; `initTrayEffects` is what actually calls enable/disable. */
+  startWithWindows: boolean;
+  /** Toggles the main window's visibility from anywhere - see `src/lib/tray.ts`. */
+  trayGlobalHotkey: string;
+  /** Shown once, the first time closing the window actually hides it to
+   *  the tray rather than quitting, so the user isn't left wondering where
+   *  the app went. */
+  trayFirstUseNoticeShown: boolean;
   /** Silently check GitHub Releases for a newer build right after the splash screen closes. */
   autoCheckForUpdates: boolean;
   /** Editor binary path for "Open in external editor" on a remote file;
@@ -104,6 +117,10 @@ interface SettingsState {
   addCommandSnippet: (v: CommandSnippet) => void;
   removeCommandSnippet: (id: string) => void;
   updateCommandSnippet: (id: string, patch: Partial<CommandSnippet>) => void;
+  setKeepRunningInTray: (v: boolean) => void;
+  setStartWithWindows: (v: boolean) => void;
+  setTrayGlobalHotkey: (v: string) => void;
+  setTrayFirstUseNoticeShown: (v: boolean) => void;
   setAutoCheckForUpdates: (v: boolean) => void;
   setExternalEditorPath: (v: string) => void;
   setSkippedUpdateVersion: (v: string | null) => void;
@@ -151,6 +168,10 @@ export const useSettingsStore = create<SettingsState>()(
       useRemoteTrash: true,
       trashRetentionDays: 30,
       commandSnippets: defaultCommandSnippets(),
+      keepRunningInTray: true,
+      startWithWindows: false,
+      trayGlobalHotkey: "CommandOrControl+Alt+T",
+      trayFirstUseNoticeShown: false,
       autoCheckForUpdates: true,
       externalEditorPath: "",
       skippedUpdateVersion: null,
@@ -188,6 +209,10 @@ export const useSettingsStore = create<SettingsState>()(
       removeCommandSnippet: (id) => set((s) => ({ commandSnippets: s.commandSnippets.filter((sn) => sn.id !== id) })),
       updateCommandSnippet: (id, patch) =>
         set((s) => ({ commandSnippets: s.commandSnippets.map((sn) => (sn.id === id ? { ...sn, ...patch } : sn)) })),
+      setKeepRunningInTray: (keepRunningInTray) => set({ keepRunningInTray }),
+      setStartWithWindows: (startWithWindows) => set({ startWithWindows }),
+      setTrayGlobalHotkey: (trayGlobalHotkey) => set({ trayGlobalHotkey }),
+      setTrayFirstUseNoticeShown: (trayFirstUseNoticeShown) => set({ trayFirstUseNoticeShown }),
       setAutoCheckForUpdates: (autoCheckForUpdates) => set({ autoCheckForUpdates }),
       setExternalEditorPath: (externalEditorPath) => set({ externalEditorPath }),
       setSkippedUpdateVersion: (skippedUpdateVersion) => set({ skippedUpdateVersion }),
@@ -238,7 +263,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "trm-connect.settings",
-      version: 10,
+      version: 11,
       migrate: migrateSettings,
     },
   ),
@@ -261,6 +286,8 @@ export const useSettingsStore = create<SettingsState>()(
 // bookkeeping.
 // v8 -> v9: introduces the remote trash (on by default) and its retention.
 // v9 -> v10: introduces command snippets, seeded with a few examples.
+// v10 -> v11: introduces the tray icon's own settings (keep running in
+// tray, start with Windows, global hotkey, first-use notice).
 // Exported (rather than inlined in the `persist` config above) so it can
 // be unit-tested directly against a fake pre-migration state, without
 // spinning up the whole store.
@@ -290,6 +317,10 @@ export function migrateSettings(persisted: unknown): SettingsState {
   if (state.useRemoteTrash === undefined) state.useRemoteTrash = true;
   if (!state.trashRetentionDays) state.trashRetentionDays = 30;
   if (!state.commandSnippets) state.commandSnippets = defaultCommandSnippets();
+  if (state.keepRunningInTray === undefined) state.keepRunningInTray = true;
+  if (state.startWithWindows === undefined) state.startWithWindows = false;
+  if (!state.trayGlobalHotkey) state.trayGlobalHotkey = "CommandOrControl+Alt+T";
+  if (state.trayFirstUseNoticeShown === undefined) state.trayFirstUseNoticeShown = false;
   return state;
 }
 

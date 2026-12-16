@@ -62,6 +62,14 @@ describe("migrateSettings", () => {
     expect(migrated.maxConcurrentTransfers).toBe(3);
   });
 
+  it("defaults a pre-v11 install's tray fields", () => {
+    const migrated = migrateSettings({ accentColor: "blue" });
+    expect(migrated.keepRunningInTray).toBe(true);
+    expect(migrated.startWithWindows).toBe(false);
+    expect(migrated.trayGlobalHotkey).toBe("CommandOrControl+Alt+T");
+    expect(migrated.trayFirstUseNoticeShown).toBe(false);
+  });
+
   it("defaults a pre-v9 install's remote-trash fields", () => {
     const migrated = migrateSettings({ accentColor: "blue" });
     expect(migrated.useRemoteTrash).toBe(true);

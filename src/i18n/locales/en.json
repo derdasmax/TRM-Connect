@@ -5,6 +5,11 @@
     "resolvingHome": "Resolving home folder…",
     "ready": "Ready"
   },
+  "tray": {
+    "firstUseTitle": "Still running",
+    "firstUseMessage": "TRM-Connect keeps running in the tray so transfers can finish - open the tray icon to bring it back, or turn this off in Settings.",
+    "confirmQuitWithTransfers": "Transfers are still running. Quit anyway?"
+  },
   "updateCountdown": {
     "title": "Ready to install version {{version}}",
     "body": "Installing automatically in {{seconds}}s - no restart dialog, no installer window.",

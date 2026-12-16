@@ -13,7 +13,14 @@
     "core:window:allow-close",
     "core:window:allow-is-maximized",
     "core:window:allow-set-theme",
+    "core:window:allow-hide",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
+    "core:window:allow-set-focus",
+    "core:window:allow-destroy",
+    "core:window:allow-is-visible",
     "dialog:default",
+    "dialog:allow-ask",
     "fs:default",
     "os:default",
     "updater:default",
@@ -21,6 +28,13 @@
     "opener:default",
     "opener:allow-open-path",
     "opener:allow-open-url",
-    "notification:default"
+    "notification:default",
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister",
+    "global-shortcut:allow-unregister-all",
+    "global-shortcut:allow-is-registered",
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled"
   ]
 }

@@ -5,8 +5,7 @@ import { Button } from "../ui/Button";
 import { Input, FieldRow } from "../ui/Field";
 import { ErrorNotice } from "../common/ErrorNotice";
 import { api } from "../../lib/api";
-import { useSettingsStore } from "../../store/useSettingsStore";
-import { useSitesStore } from "../../store/useSitesStore";
+import { extractSyncableSettings, applySyncableSettings, mergeSites } from "../../lib/syncableSettings";
 import { useToastStore } from "../../store/useToastStore";
 
 interface CloudSyncDialogProps {
@@ -16,46 +15,6 @@ interface CloudSyncDialogProps {
   /** Suggested remote path for the sync file, e.g. the remote pane's
    *  current directory joined with a fixed filename. */
   suggestedPath: string;
-}
-
-/** Fields worth carrying between machines - deliberately not the whole
- *  settings store (things like "is the transfer queue panel collapsed"
- *  are per-window UI state, not a preference worth syncing). */
-interface SyncableSettings {
-  theme: ReturnType<typeof useSettingsStore.getState>["theme"];
-  accentColor: ReturnType<typeof useSettingsStore.getState>["accentColor"];
-  reduceMotion: boolean;
-  globalBandwidthLimitBps: number;
-  verifyChecksumsDefault: boolean;
-  confirmBeforeDelete: boolean;
-}
-
-function extractSettings(): SyncableSettings {
-  const s = useSettingsStore.getState();
-  return {
-    theme: s.theme,
-    accentColor: s.accentColor,
-    reduceMotion: s.reduceMotion,
-    globalBandwidthLimitBps: s.globalBandwidthLimitBps,
-    verifyChecksumsDefault: s.verifyChecksumsDefault,
-    confirmBeforeDelete: s.confirmBeforeDelete,
-  };
-}
-
-function applySettings(json: string) {
-  let parsed: Partial<SyncableSettings>;
-  try {
-    parsed = JSON.parse(json);
-  } catch {
-    return;
-  }
-  const s = useSettingsStore.getState();
-  if (parsed.theme) s.setTheme(parsed.theme);
-  if (parsed.accentColor) s.setAccentColor(parsed.accentColor);
-  if (typeof parsed.reduceMotion === "boolean") s.setReduceMotion(parsed.reduceMotion);
-  if (typeof parsed.globalBandwidthLimitBps === "number") s.setGlobalBandwidthLimitBps(parsed.globalBandwidthLimitBps);
-  if (typeof parsed.verifyChecksumsDefault === "boolean") s.setVerifyChecksumsDefault(parsed.verifyChecksumsDefault);
-  if (typeof parsed.confirmBeforeDelete === "boolean") s.setConfirmBeforeDelete(parsed.confirmBeforeDelete);
 }
 
 /** Syncs saved connections and a handful of settings between machines by
@@ -77,7 +36,7 @@ export function CloudSyncDialog({ open, onClose, connectionId, suggestedPath }: 
     setBusy("push");
     setError(null);
     try {
-      await api.cloudSyncPush(connectionId, remotePath, passphrase, JSON.stringify(extractSettings()));
+      await api.cloudSyncPush(connectionId, remotePath, passphrase, JSON.stringify(extractSyncableSettings()));
       useToastStore.getState().push({ kind: "success", title: "Pushed to cloud", message: remotePath });
       onClose();
     } catch (e) {
@@ -93,8 +52,8 @@ export function CloudSyncDialog({ open, onClose, connectionId, suggestedPath }: 
     setError(null);
     try {
       const result = await api.cloudSyncPull(connectionId, remotePath, passphrase);
-      for (const site of result.sites) await useSitesStore.getState().save(site);
-      applySettings(result.settings_json);
+      await mergeSites(result.sites);
+      applySyncableSettings(result.settings_json);
       useToastStore.getState().push({
         kind: "success",
         title: "Pulled from cloud",
@@ -143,7 +102,7 @@ export function CloudSyncDialog({ open, onClose, connectionId, suggestedPath }: 
       </FieldRow>
 
       {error && (
-        <div className="mb-3 rounded-md border border-red-900/40 bg-red-950/40 px-3 py-2 text-[12px] text-red-300">
+        <div className="mb-3 rounded-card border border-red-900/40 bg-red-950/40 px-3 py-2 text-[12px] text-red-300">
           <ErrorNotice raw={error} />
         </div>
       )}

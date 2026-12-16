@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import {
   Folder,
   FolderGit2,
+  FolderSymlink,
   File as FileIcon,
   FileArchive,
   FileAudio,
@@ -13,7 +14,7 @@ import {
   FileType2,
   FileCog,
   FileJson,
-  Link2,
+  FileSymlink,
 } from "lucide-react";
 import type { DirEntry } from "./types";
 
@@ -25,7 +26,8 @@ export interface IconSpec {
 
 const FOLDER: IconSpec = { Icon: Folder, colorClass: "text-accent-400" };
 const GIT_FOLDER: IconSpec = { Icon: FolderGit2, colorClass: "text-orange-400" };
-const SYMLINK: IconSpec = { Icon: Link2, colorClass: "text-zinc-400" };
+const FOLDER_SYMLINK: IconSpec = { Icon: FolderSymlink, colorClass: "text-accent-400" };
+const FILE_SYMLINK: IconSpec = { Icon: FileSymlink, colorClass: "text-zinc-400" };
 const DEFAULT_FILE: IconSpec = { Icon: FileIcon, colorClass: "text-zinc-500" };
 
 const IMAGE: IconSpec = { Icon: FileImage, colorClass: "text-pink-400" };
@@ -69,8 +71,8 @@ const SPECIAL_FOLDERS: Record<string, IconSpec> = {
 };
 
 export function iconForEntry(entry: DirEntry): IconSpec {
+  if (entry.is_symlink) return entry.is_dir ? FOLDER_SYMLINK : FILE_SYMLINK;
   if (entry.is_dir) return SPECIAL_FOLDERS[entry.name] ?? FOLDER;
-  if (entry.is_symlink) return SYMLINK;
   const ext = entry.name.split(".").pop()?.toLowerCase() ?? "";
   return EXT_MAP[ext] ?? DEFAULT_FILE;
 }

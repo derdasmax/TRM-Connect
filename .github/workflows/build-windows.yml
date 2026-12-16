@@ -2,14 +2,55 @@ name: Build Windows installer
 
 on:
   push:
-    branches: [main]
+    # The repo's default branch isn't called "main", so the old
+    # `branches: [main]` filter meant pushes never built anything.
+    branches: [main, "claude/trm-connect-windows-app-h82wpm"]
     tags: ["v*"]
   pull_request:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a GitHub Release (version from src-tauri/tauri.conf.json) so installed apps can update"
+        type: boolean
+        default: false
 
 jobs:
+  test:
+    # Windows, not Ubuntu, so `#[cfg(windows)]` code (DWM corner rounding,
+    # drive enumeration) actually gets compiled and exercised here too,
+    # not just skipped the way it is in this project's Linux dev sandbox.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Frontend unit tests
+        run: npm run test
+
+      - name: Rust unit tests
+        run: cargo test --workspace --manifest-path src-tauri/Cargo.toml
+
   build:
+    needs: test
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +88,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           args: --verbose
 
@@ -56,11 +99,13 @@ jobs:
           name: TRM-Connect-windows-installers
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.sig
             src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/msi/*.sig
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release
     needs: build
     runs-on: windows-latest
     permissions:
@@ -85,13 +130,79 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Extract this version's CHANGELOG section
+        id: changelog
+        shell: bash
+        run: |
+          {
+            echo "body<<CHANGELOG_EOF"
+            node scripts/extract-changelog.mjs
+            echo "CHANGELOG_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # A version like "1.1.0-beta.1" (a hyphen means semver pre-release) is
+      # a Beta-channel build - the Beta switch in Settings > Updates reads
+      # a separate feed for exactly this reason: GitHub's own
+      # `/releases/latest/...` only ever resolves to the newest
+      # *non-prerelease*, so a prerelease build would otherwise never be
+      # seen by anyone.
+      - name: Detect whether this is a Beta (pre-release) version
+        id: channel
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [[ "$VERSION" == *-* ]]; then
+            echo "is_beta=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_beta=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build and publish GitHub Release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "TRM-Connect ${{ github.ref_name }}"
-          releaseDraft: true
-          prerelease: false
+          # __VERSION__ is filled in by tauri-action from tauri.conf.json, so a
+          # manual "Run workflow" with publish_release creates tag vX.Y.Z too.
+          tagName: v__VERSION__
+          releaseName: "TRM-Connect v__VERSION__"
+          # This version's own CHANGELOG.md section (English + German) -
+          # falls back to "Unreleased" if that section hasn't been added
+          # yet, rather than failing the release over missing prose.
+          releaseBody: ${{ steps.changelog.outputs.body }}
+          # Must be a published (non-draft) release for the updater's
+          # `/releases/latest/download/latest.json` endpoint to see it -
+          # GitHub's "latest release" never resolves to a draft. A Beta
+          # version is still published (not draft) but flagged
+          # `prerelease: true` so it never becomes GitHub's "latest
+          # release" and the Stable channel never sees it.
+          releaseDraft: false
+          prerelease: ${{ steps.channel.outputs.is_beta }}
+          # latest.json should point at the NSIS installer - that's what the
+          # updater's `installMode: passive` drives on Windows.
+          updaterJsonPreferNsis: true
+          args: --verbose
+
+      # The Beta channel (commands/beta_update.rs) needs one URL that's
+      # always the newest pre-release's manifest - GitHub has no built-in
+      # "latest, prereleases included" link, so this floating `latest-beta`
+      # release is recreated on every Beta build and always holds exactly
+      # one version's assets.
+      - name: Update the floating latest-beta release
+        if: steps.channel.outputs.is_beta == 'true'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: latest-beta
+          releaseName: "TRM-Connect (Beta) v__VERSION__"
+          releaseBody: ${{ steps.changelog.outputs.body }}
+          releaseDraft: false
+          prerelease: true
+          updaterJsonPreferNsis: true
+          includeUpdaterJson: true
           args: --verbose

@@ -45,6 +45,7 @@ interface TransferState {
   pause: (taskId: string) => Promise<void>;
   resume: (taskId: string) => Promise<void>;
   cancel: (taskId: string) => Promise<void>;
+  retry: (taskId: string) => Promise<void>;
   pauseAll: () => Promise<void>;
   resumeAll: () => Promise<void>;
   cancelAll: () => Promise<void>;
@@ -246,6 +247,7 @@ export const useTransferStore = create<TransferState>((set, get) => ({
     set((state) => ({ queueOrder: state.queueOrder.filter((id) => id !== taskId) }));
     return api.cancelTransfer(taskId);
   },
+  retry: (taskId) => api.retryTransfer(taskId),
   pauseAll: async () => {
     await api.pauseAllTransfers();
   },

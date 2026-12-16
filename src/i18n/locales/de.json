@@ -1,0 +1,212 @@
+{
+  "splash": {
+    "loadingSites": "Lade Server…",
+    "loadingTransfers": "Lade Übertragungen…",
+    "resolvingHome": "Ermittle Basisordner…",
+    "ready": "Bereit"
+  },
+  "tray": {
+    "firstUseTitle": "Läuft weiter",
+    "firstUseMessage": "TRM-Connect läuft weiter im Infobereich, damit Übertragungen fertig werden können - über das Symbol wieder öffnen, oder in den Einstellungen abschalten.",
+    "confirmQuitWithTransfers": "Es laufen noch Übertragungen. Trotzdem beenden?"
+  },
+  "updateCountdown": {
+    "title": "Bereit, Version {{version}} zu installieren",
+    "body": "Installiert automatisch in {{seconds}}s - ohne Neustart-Dialog, ohne Installationsfenster.",
+    "willPauseTransfers_one": "{{count}} aktive Übertragung wird zuerst pausiert und nach dem Neustart fortgesetzt.",
+    "willPauseTransfers_other": "{{count}} aktive Übertragungen werden zuerst pausiert und nach dem Neustart fortgesetzt.",
+    "now": "Jetzt installieren",
+    "wait": "Eine Stunde warten",
+    "cancel": "Heute nicht",
+    "notificationTitle": "Update bereit",
+    "notificationBody": "TRM-Connect {{version}} wurde heruntergeladen und ist bereit zur Installation."
+  },
+  "sidebar": {
+    "nav": {
+      "explorer": "Explorer",
+      "sites": "Sites",
+      "transfers": "Übertragungen",
+      "sync": "Sync",
+      "terminal": "Terminal",
+      "sshKeys": "SSH-Schlüssel",
+      "updates": "Updates",
+      "settings": "Einstellungen"
+    },
+    "live": "Live",
+    "connections_one": "{{count}} Verbindung",
+    "connections_other": "{{count}} Verbindungen",
+    "collapse": "Seitenleiste einklappen",
+    "expand": "Seitenleiste ausklappen"
+  },
+  "sites": {
+    "secretsHealedTitle": "Bitte gespeicherte Passwörter neu eingeben",
+    "secretsHealedMessage_one": "Das gespeicherte Passwort für {{sites}} konnte nicht entschlüsselt werden (z. B. nach einem Zurücksetzen des Schlüsselbunds) und wurde gelöscht. Beim nächsten Verbinden einmal neu eingeben - danach wird es wieder normal gespeichert.",
+    "secretsHealedMessage_other": "Die gespeicherten Passwörter für {{sites}} konnten nicht entschlüsselt werden (z. B. nach einem Zurücksetzen des Schlüsselbunds) und wurden gelöscht. Beim nächsten Verbinden einmal neu eingeben - danach werden sie wieder normal gespeichert.",
+    "recovery": {
+      "password": "Passwort",
+      "passphrase": "Schlüssel-Passphrase",
+      "title": "{{label}} neu eingeben",
+      "body": "Das gespeicherte {{label}} für „{{name}}“ konnte nicht entschlüsselt werden - möglicherweise wurde es auf einem anderen Rechner gespeichert, oder der Schlüsselbund wurde zurückgesetzt. Gib es erneut ein, um dich zu verbinden.",
+      "remember": "Passwort speichern",
+      "connect": "Verbinden"
+    }
+  },
+  "common": {
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "delete": "Löschen",
+    "close": "Schließen",
+    "open": "Öffnen",
+    "rename": "Umbenennen",
+    "import": "Importieren",
+    "export": "Exportieren",
+    "hide": "Verbergen",
+    "show": "Anzeigen"
+  },
+  "titleBar": {
+    "search": "Suchen oder verbinden…",
+    "openUpdates": "Updates öffnen",
+    "restartToUpdate": "Neu starten zum Aktualisieren",
+    "updateReady": "Update bereit",
+    "updateAvailable": "Update {{version}}",
+    "minimize": "Minimieren",
+    "maximize": "Maximieren",
+    "restore": "Wiederherstellen",
+    "close": "Schließen"
+  },
+  "topBar": {
+    "siteManager": "Sites verwalten",
+    "quickConnect": "Schnellverbindung",
+    "notConnected": "Nicht verbunden",
+    "connecting": "Verbinde…",
+    "reconnecting": "Verbinde erneut…",
+    "connectionError": "Verbindungsfehler",
+    "connected": "verbunden",
+    "commandPalette": "Befehlspalette (Strg+K)",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "syncDirectories": "Ordner abgleichen",
+    "cloudSync": "Cloud-Sync",
+    "terminal": "Terminal",
+    "disconnect": "Trennen",
+    "settings": "Einstellungen",
+    "theme": "Darstellung: {{mode}}"
+  },
+  "settings": {
+    "nav": {
+      "appearance": "Darstellung",
+      "transfers": "Übertragungen",
+      "quickAccess": "Schnellzugriff",
+      "sshKeys": "SSH-Schlüssel",
+      "snippets": "Snippets",
+      "importExport": "Import & Export",
+      "updates": "Updates",
+      "storage": "Speicher",
+      "legal": "Rechtliches",
+      "about": "Über"
+    },
+    "appearance": {
+      "heading": "Darstellung",
+      "theme": "Thema",
+      "accentColor": "Akzentfarbe",
+      "reduceMotion": "Animationen reduzieren",
+      "language": "Sprache",
+      "languageSystem": "Wie Windows"
+    },
+    "themeMode": {
+      "light": "Hell",
+      "dark": "Dunkel",
+      "system": "System"
+    },
+    "storage": {
+      "heading": "Speicher",
+      "portableMode": "Portabler Modus",
+      "reportProblem": "Problem melden",
+      "externalEditor": "Externer Editor"
+    },
+    "about": {
+      "heading": "Über",
+      "welcomeTour": "Willkommens-Tour",
+      "replay": "Erneut ansehen",
+      "channel": "Kanal",
+      "commit": "Commit",
+      "buildDate": "Build-Datum",
+      "tauriVersion": "Tauri",
+      "webviewVersion": "WebView2",
+      "copyInfo": "Infos kopieren",
+      "copied": "Kopiert"
+    },
+    "updates": {
+      "heading": "Updates",
+      "notCheckedYet": "In dieser Sitzung noch nicht geprüft.",
+      "checking": "Suche nach Updates…",
+      "upToDate": "Du nutzt die neueste Version.",
+      "available": "Version {{version}} ist verfügbar.",
+      "skipped": "Version {{version}} ist verfügbar, wurde aber übersprungen.",
+      "downloading": "Lade Version {{version}} herunter…",
+      "downloaded": "Version {{version}} ist heruntergeladen und bereit - {{timing}}",
+      "installing": "Wird installiert…",
+      "noRelease": "Es wurde noch kein Release veröffentlicht.",
+      "checkError": "Updates konnten nicht geprüft werden.",
+      "details": "Details",
+      "tauriOnly": "Updates können nur aus der installierten Desktop-App geprüft werden.",
+      "checkNow": "Nach Updates suchen",
+      "downloadAndInstall": "Herunterladen &amp; installieren",
+      "skipVersion": "Diese Version überspringen",
+      "installAnyway": "Trotzdem installieren",
+      "installNow": "Jetzt installieren",
+      "autoCheck": "Automatisch nach Updates suchen",
+      "autoCheckDescription": "Prüft still im Hintergrund - zeigt nie ein Installationsfenster.",
+      "checkInterval": "Prüfen alle",
+      "checkIntervalHours_one": "{{count}} Stunde",
+      "checkIntervalHours_other": "{{count}} Stunden",
+      "channel": "Update-Kanal",
+      "channelDescription": "Beta bietet zusätzlich Vorab-Versionen, die weniger stabil sein können.",
+      "stable": "Stabil",
+      "beta": "Beta",
+      "installTiming": "Updates installieren",
+      "installTimingDescription": "Ein Update wird immer zuerst still im Hintergrund heruntergeladen - das hier legt nur fest, wann es angewendet wird.",
+      "timingImmediately": "Sobald heruntergeladen",
+      "timingWhenIdle": "Wenn keine Übertragung läuft",
+      "timingOnClose": "Beim Schließen der App",
+      "timingNightly": "Nachts zu einer festen Zeit",
+      "nightlyTime": "Nächtliche Installationszeit",
+      "autoRestart": "Nach der Installation automatisch neu starten",
+      "autoRestartDescription": "Aus wartet, bis du die App selbst das nächste Mal beendest und wieder öffnest.",
+      "timingDescriptionImmediately": "wird sofort installiert",
+      "timingDescriptionWhenIdle": "wird installiert, sobald keine Übertragung mehr läuft",
+      "timingDescriptionOnClose": "wird beim nächsten Schließen der App installiert",
+      "timingDescriptionNightly": "wird heute Nacht um {{time}} installiert",
+      "badVersionWarning": "Version {{version}} ist zweimal hintereinander nicht sauber gestartet und wird nicht mehr automatisch erneut versucht.",
+      "badVersionAction": "Releases auf GitHub ansehen",
+      "badVersionDismiss": "Verwerfen",
+      "perMachineNotice": "Diese Installation benötigt Administratorrechte für Updates (sie wurde \"für alle Benutzer\" installiert). Neue Installationen brauchen das nicht mehr - eine einmalige Neuinstallation von GitHub schaltet künftige Updates auf den stillen Ablauf ohne UAC-Abfrage um.",
+      "perMachineAction": "Neuesten Installer herunterladen"
+    },
+    "legal": {
+      "heading": "Rechtliches",
+      "description": "Impressum, Datenschutzerklärung, Nutzungsbedingungen, Lizenzen, Markenhinweise und Sicherheitsrichtlinie - auf Deutsch und Englisch.",
+      "placeholderWarning": "Die Rechtstexte enthalten noch Platzhalter ({{NAME}}, {{EMAIL}}, ...) - vor einer öffentlichen Veröffentlichung bitte src/legal/legal-config.ts ausfüllen.",
+      "showFullList": "Vollständige Drittanbieter-Liste anzeigen",
+      "hideFullList": "Vollständige Drittanbieter-Liste ausblenden",
+      "docs": {
+        "imprint": "Impressum",
+        "privacy": "Datenschutzerklärung",
+        "terms": "Nutzungsbedingungen & Haftungsausschluss",
+        "licenses": "Lizenzen",
+        "trademarks": "Markenhinweise",
+        "security": "Sicherheitsrichtlinie"
+      }
+    }
+  },
+  "quickAccess": {
+    "folder": {
+      "desktop": "Desktop",
+      "downloads": "Downloads",
+      "documents": "Dokumente",
+      "pictures": "Bilder",
+      "videos": "Videos",
+      "this_pc": "Dieser PC"
+    }
+  }
+}

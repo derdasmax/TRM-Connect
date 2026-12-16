@@ -17,6 +17,7 @@ use aes_gcm::aead::Aead;
 use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
 use argon2::Argon2;
 use base64::Engine;
+use std::sync::Arc;
 use thiserror::Error;
 
 const KEYRING_SERVICE: &str = "TRM-Connect";
@@ -91,13 +92,13 @@ impl KeyringCipher {
         let entry = keyring::Entry::new(KEYRING_SERVICE, KEYRING_ACCOUNT)
             .map_err(|e| CryptoError::Keyring(e.to_string()))?;
 
-        match entry.get_password() {
+        let cipher = match entry.get_password() {
             Ok(existing) => {
                 let bytes = base64::engine::general_purpose::STANDARD
                     .decode(existing)
                     .map_err(|_| CryptoError::Encoding)?;
                 let key: [u8; 32] = bytes.try_into().map_err(|_| CryptoError::Encoding)?;
-                Ok(Self { key })
+                Self { key }
             }
             Err(keyring::Error::NoEntry) => {
                 let key: [u8; 32] = random_bytes()?;
@@ -105,9 +106,59 @@ impl KeyringCipher {
                 entry
                     .set_password(&encoded)
                     .map_err(|e| CryptoError::Keyring(e.to_string()))?;
-                Ok(Self { key })
+                Self { key }
             }
-            Err(e) => Err(CryptoError::Keyring(e.to_string())),
+            Err(e) => return Err(CryptoError::Keyring(e.to_string())),
+        };
+        cipher.self_test()?;
+        Ok(cipher)
+    }
+
+    /// Best-effort check that this is a real, working backend rather than a
+    /// silently-broken one: encrypts a canary through this cipher, then
+    /// decrypts it back through a *freshly opened* keyring entry (a new
+    /// `Entry` handle, so a value cached only on this one doesn't hide a
+    /// backend that can't actually read back what it just wrote). Doesn't
+    /// prove the key survives a real OS restart - only `load_default_cipher`
+    /// falling back when the keyring backend errors out entirely, plus the
+    /// vault-wide decrypt check at startup, cover that.
+    fn self_test(&self) -> Result<(), CryptoError> {
+        const CANARY: &str = "trm-connect-keyring-self-test";
+        let ct = aes_encrypt(&self.key, CANARY)?;
+        let fresh = keyring::Entry::new(KEYRING_SERVICE, KEYRING_ACCOUNT)
+            .map_err(|e| CryptoError::Keyring(e.to_string()))?;
+        let stored = fresh.get_password().map_err(|e| CryptoError::Keyring(e.to_string()))?;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(stored)
+            .map_err(|_| CryptoError::Encoding)?;
+        let key: [u8; 32] = bytes.try_into().map_err(|_| CryptoError::Encoding)?;
+        if key != self.key {
+            return Err(CryptoError::Keyring("key changed between reads".into()));
+        }
+        if aes_decrypt(&key, &ct)? != CANARY {
+            return Err(CryptoError::Keyring("round-trip through a fresh handle failed".into()));
+        }
+        Ok(())
+    }
+}
+
+/// Picks the vault's secret cipher: the OS keyring when it works, or a
+/// key file (AES key wrapped with DPAPI on Windows, plain elsewhere) when it
+/// doesn't - a missing Secret Service on headless Linux, a locked-down
+/// Credential Manager, or any other backend failure used to make the whole
+/// app refuse to start (`AppState::new()` propagated the error with `?`).
+/// Falling back instead means the app always starts, at the cost of a
+/// weaker-than-ideal guarantee on platforms where even this file isn't
+/// available - logged so it's visible in "Report a problem".
+pub fn load_default_cipher(fallback_key_path: &std::path::Path) -> Result<Arc<dyn SecretCipher>, CryptoError> {
+    match KeyringCipher::load_or_init() {
+        Ok(cipher) => Ok(Arc::new(cipher)),
+        Err(e) => {
+            log::warn!(
+                "OS keyring unavailable or unreliable ({e}); saved passwords will be protected by a key file at {} instead",
+                fallback_key_path.display()
+            );
+            Ok(Arc::new(ProtectedFileKeyCipher::load_or_init(fallback_key_path)?))
         }
     }
 }
@@ -169,6 +220,104 @@ impl SecretCipher for FileKeyCipher {
     }
 }
 
+#[cfg(windows)]
+mod dpapi {
+    use super::CryptoError;
+    use windows::Win32::Foundation::{LocalFree, HLOCAL};
+    use windows::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB};
+
+    fn blob(bytes: &[u8]) -> CRYPT_INTEGER_BLOB {
+        CRYPT_INTEGER_BLOB { cbData: bytes.len() as u32, pbData: bytes.as_ptr() as *mut u8 }
+    }
+
+    unsafe fn take(out: CRYPT_INTEGER_BLOB) -> Vec<u8> {
+        let bytes = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
+        let _ = LocalFree(Some(HLOCAL(out.pbData as *mut _)));
+        bytes
+    }
+
+    /// Encrypts `data` so only this Windows user account can decrypt it again
+    /// (no password of its own - DPAPI derives the key from the logged-in
+    /// user's credentials, same mechanism Windows Credential Manager itself
+    /// relies on under the hood).
+    pub fn protect(data: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        let input = blob(data);
+        let mut out = CRYPT_INTEGER_BLOB::default();
+        unsafe {
+            CryptProtectData(&input, None, None, None, None, 0, &mut out)
+                .map_err(|e| CryptoError::Keyring(format!("DPAPI protect failed: {e}")))?;
+            Ok(take(out))
+        }
+    }
+
+    pub fn unprotect(data: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        let input = blob(data);
+        let mut out = CRYPT_INTEGER_BLOB::default();
+        unsafe {
+            CryptUnprotectData(&input, None, None, None, None, 0, &mut out)
+                .map_err(|e| CryptoError::Keyring(format!("DPAPI unprotect failed: {e}")))?;
+            Ok(take(out))
+        }
+    }
+}
+
+/// Fallback backend used only when the OS keyring itself is unavailable or
+/// unreliable (see `load_default_cipher`): a random per-install key stored
+/// in a file in the app data folder, wrapped with DPAPI on Windows so it's
+/// still tied to this Windows user account (not just "anyone who can read
+/// the file"); on other platforms it's a plain key file, the same tradeoff
+/// `FileKeyCipher` documents for portable mode.
+pub struct ProtectedFileKeyCipher {
+    key: [u8; 32],
+}
+
+impl ProtectedFileKeyCipher {
+    pub fn load_or_init(key_path: &std::path::Path) -> Result<Self, CryptoError> {
+        if let Some(parent) = key_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| CryptoError::Keyring(e.to_string()))?;
+        }
+        if key_path.exists() {
+            let raw = std::fs::read(key_path).map_err(|e| CryptoError::Keyring(e.to_string()))?;
+            let bytes = Self::unwrap_bytes(&raw)?;
+            let key: [u8; 32] = bytes.try_into().map_err(|_| CryptoError::Encoding)?;
+            Ok(Self { key })
+        } else {
+            let key: [u8; 32] = random_bytes()?;
+            let wrapped = Self::wrap_bytes(&key)?;
+            std::fs::write(key_path, wrapped).map_err(|e| CryptoError::Keyring(e.to_string()))?;
+            Ok(Self { key })
+        }
+    }
+
+    #[cfg(windows)]
+    fn wrap_bytes(key: &[u8; 32]) -> Result<Vec<u8>, CryptoError> {
+        dpapi::protect(key)
+    }
+    #[cfg(windows)]
+    fn unwrap_bytes(raw: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        dpapi::unprotect(raw)
+    }
+
+    #[cfg(not(windows))]
+    fn wrap_bytes(key: &[u8; 32]) -> Result<Vec<u8>, CryptoError> {
+        Ok(key.to_vec())
+    }
+    #[cfg(not(windows))]
+    fn unwrap_bytes(raw: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        Ok(raw.to_vec())
+    }
+}
+
+impl SecretCipher for ProtectedFileKeyCipher {
+    fn encrypt(&self, plaintext: &str) -> Result<String, CryptoError> {
+        aes_encrypt(&self.key, plaintext)
+    }
+
+    fn decrypt(&self, ciphertext_b64: &str) -> Result<String, CryptoError> {
+        aes_decrypt(&self.key, ciphertext_b64)
+    }
+}
+
 /// Alternative backend: key derived from a user master password via
 /// Argon2id. The salt is not secret and is persisted next to the vault.
 pub struct MasterPasswordCipher {
@@ -207,6 +356,22 @@ impl SecretCipher for MasterPasswordCipher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn protected_file_key_cipher_survives_a_simulated_restart() {
+        // Two independent instances opening the same key file, the way a
+        // fresh app launch would - proves the wrapped key round-trips
+        // identically rather than silently becoming a new random key every
+        // time (the exact bug `KeyringCipher` had before its OS-feature fix).
+        let dir = tempfile::tempdir().unwrap();
+        let key_path = dir.path().join("vault-fallback.key");
+
+        let before_restart = ProtectedFileKeyCipher::load_or_init(&key_path).unwrap();
+        let ciphertext = before_restart.encrypt("hunter2").unwrap();
+
+        let after_restart = ProtectedFileKeyCipher::load_or_init(&key_path).unwrap();
+        assert_eq!(after_restart.decrypt(&ciphertext).unwrap(), "hunter2");
+    }
 
     #[test]
     fn master_password_roundtrip() {

@@ -1,0 +1,212 @@
+{
+  "splash": {
+    "loadingSites": "Loading sites…",
+    "loadingTransfers": "Loading transfers…",
+    "resolvingHome": "Resolving home folder…",
+    "ready": "Ready"
+  },
+  "tray": {
+    "firstUseTitle": "Still running",
+    "firstUseMessage": "TRM-Connect keeps running in the tray so transfers can finish - open the tray icon to bring it back, or turn this off in Settings.",
+    "confirmQuitWithTransfers": "Transfers are still running. Quit anyway?"
+  },
+  "updateCountdown": {
+    "title": "Ready to install version {{version}}",
+    "body": "Installing automatically in {{seconds}}s - no restart dialog, no installer window.",
+    "willPauseTransfers_one": "{{count}} active transfer will be paused first and resumed after the restart.",
+    "willPauseTransfers_other": "{{count}} active transfers will be paused first and resumed after the restart.",
+    "now": "Install now",
+    "wait": "Wait an hour",
+    "cancel": "Not today",
+    "notificationTitle": "Update ready",
+    "notificationBody": "TRM-Connect {{version}} has downloaded and is ready to install."
+  },
+  "sidebar": {
+    "nav": {
+      "explorer": "Explorer",
+      "sites": "Sites",
+      "transfers": "Transfers",
+      "sync": "Sync",
+      "terminal": "Terminal",
+      "sshKeys": "SSH keys",
+      "updates": "Updates",
+      "settings": "Settings"
+    },
+    "live": "Live",
+    "connections_one": "{{count}} connection",
+    "connections_other": "{{count}} connections",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar"
+  },
+  "sites": {
+    "secretsHealedTitle": "Please re-enter saved passwords",
+    "secretsHealedMessage_one": "The saved password for {{sites}} couldn't be decrypted (e.g. after a keychain reset) and was cleared. Re-enter it once on the next connect - it'll be saved properly from then on.",
+    "secretsHealedMessage_other": "The saved passwords for {{sites}} couldn't be decrypted (e.g. after a keychain reset) and were cleared. Re-enter them once on the next connect - they'll be saved properly from then on.",
+    "recovery": {
+      "password": "password",
+      "passphrase": "key passphrase",
+      "title": "Re-enter {{label}}",
+      "body": "The saved {{label}} for \"{{name}}\" couldn't be decrypted - it may have been saved on a different machine, or the system keychain was reset. Enter it again to reconnect.",
+      "remember": "Save password",
+      "connect": "Connect"
+    }
+  },
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "close": "Close",
+    "open": "Open",
+    "rename": "Rename",
+    "import": "Import",
+    "export": "Export",
+    "hide": "Hide",
+    "show": "Show"
+  },
+  "titleBar": {
+    "search": "Search or connect…",
+    "openUpdates": "Open Updates",
+    "restartToUpdate": "Restart to update",
+    "updateReady": "Update ready",
+    "updateAvailable": "Update {{version}}",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
+  "topBar": {
+    "siteManager": "Site Manager",
+    "quickConnect": "Quick Connect",
+    "notConnected": "Not connected",
+    "connecting": "Connecting…",
+    "reconnecting": "Reconnecting…",
+    "connectionError": "Connection error",
+    "connected": "connected",
+    "commandPalette": "Command Palette (Ctrl+K)",
+    "undo": "Undo",
+    "redo": "Redo",
+    "syncDirectories": "Sync directories",
+    "cloudSync": "Cloud sync",
+    "terminal": "Terminal",
+    "disconnect": "Disconnect",
+    "settings": "Settings",
+    "theme": "Theme: {{mode}}"
+  },
+  "settings": {
+    "nav": {
+      "appearance": "Appearance",
+      "transfers": "Transfers",
+      "quickAccess": "Quick access",
+      "sshKeys": "SSH keys",
+      "snippets": "Snippets",
+      "importExport": "Import & export",
+      "updates": "Updates",
+      "storage": "Storage",
+      "legal": "Legal",
+      "about": "About"
+    },
+    "appearance": {
+      "heading": "Appearance",
+      "theme": "Theme",
+      "accentColor": "Accent color",
+      "reduceMotion": "Reduce motion",
+      "language": "Language",
+      "languageSystem": "Match Windows"
+    },
+    "themeMode": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "storage": {
+      "heading": "Storage",
+      "portableMode": "Portable mode",
+      "reportProblem": "Report a problem",
+      "externalEditor": "External editor"
+    },
+    "about": {
+      "heading": "About",
+      "welcomeTour": "Welcome tour",
+      "replay": "Replay",
+      "channel": "Channel",
+      "commit": "Commit",
+      "buildDate": "Build date",
+      "tauriVersion": "Tauri",
+      "webviewVersion": "WebView2",
+      "copyInfo": "Copy info",
+      "copied": "Copied"
+    },
+    "updates": {
+      "heading": "Updates",
+      "notCheckedYet": "Not checked yet this session.",
+      "checking": "Checking for updates…",
+      "upToDate": "You're on the latest version.",
+      "available": "Version {{version}} is available.",
+      "skipped": "Version {{version}} is available, but you chose to skip it.",
+      "downloading": "Downloading version {{version}}…",
+      "downloaded": "Version {{version}} is downloaded and ready - {{timing}}",
+      "installing": "Installing…",
+      "noRelease": "No release has been published yet.",
+      "checkError": "Couldn't check for updates.",
+      "details": "Details",
+      "tauriOnly": "Updates can only be checked from the installed desktop app.",
+      "checkNow": "Check for updates",
+      "downloadAndInstall": "Download &amp; install",
+      "skipVersion": "Skip this version",
+      "installAnyway": "Install anyway",
+      "installNow": "Install now",
+      "autoCheck": "Check for updates automatically",
+      "autoCheckDescription": "Checks silently in the background - never shows an installer window.",
+      "checkInterval": "Check every",
+      "checkIntervalHours_one": "{{count}} hour",
+      "checkIntervalHours_other": "{{count}} hours",
+      "channel": "Update channel",
+      "channelDescription": "Beta also offers pre-releases, which may be less stable.",
+      "stable": "Stable",
+      "beta": "Beta",
+      "installTiming": "Install updates",
+      "installTimingDescription": "An update always downloads silently in the background first; this only decides when it's actually applied.",
+      "timingImmediately": "As soon as downloaded",
+      "timingWhenIdle": "When no transfer is running",
+      "timingOnClose": "When you close the app",
+      "timingNightly": "Nightly at a set time",
+      "nightlyTime": "Nightly install time",
+      "autoRestart": "Restart automatically after installing",
+      "autoRestartDescription": "Off waits for the next time you quit and reopen the app yourself.",
+      "timingDescriptionImmediately": "will install right away",
+      "timingDescriptionWhenIdle": "will install once no transfer is running",
+      "timingDescriptionOnClose": "will install the next time you close the app",
+      "timingDescriptionNightly": "will install tonight at {{time}}",
+      "badVersionWarning": "Version {{version}} failed to start cleanly twice in a row and won't be retried automatically.",
+      "badVersionAction": "View releases on GitHub",
+      "badVersionDismiss": "Dismiss",
+      "perMachineNotice": "This install needs administrator rights to update (it was installed \"for all users\"). New installs no longer need this - reinstalling once from GitHub switches future updates to the silent, no-admin-prompt flow.",
+      "perMachineAction": "Download the latest installer"
+    },
+    "legal": {
+      "heading": "Legal",
+      "description": "Imprint, privacy policy, terms of use, licenses, trademark notice and security policy - in German and English.",
+      "placeholderWarning": "The legal texts still contain placeholders ({{NAME}}, {{EMAIL}}, ...) - fill in src/legal/legal-config.ts before a public release.",
+      "showFullList": "Show full third-party list",
+      "hideFullList": "Hide full third-party list",
+      "docs": {
+        "imprint": "Imprint",
+        "privacy": "Privacy Policy",
+        "terms": "Terms of Use & Disclaimer",
+        "licenses": "Licenses",
+        "trademarks": "Trademark Notice",
+        "security": "Security Policy"
+      }
+    }
+  },
+  "quickAccess": {
+    "folder": {
+      "desktop": "Desktop",
+      "downloads": "Downloads",
+      "documents": "Documents",
+      "pictures": "Pictures",
+      "videos": "Videos",
+      "this_pc": "This PC"
+    }
+  }
+}

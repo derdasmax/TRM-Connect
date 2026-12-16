@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="tile" x1="120" y1="80" x2="900" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5CCBFF"/>
+      <stop offset="0.5" stop-color="#1683EE"/>
+      <stop offset="1" stop-color="#0A47B8"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="512" y1="72" x2="512" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="arrowBack" x1="300" y1="530" x2="730" y2="700" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#D6F1FF"/>
+      <stop offset="1" stop-color="#9ED9FF"/>
+    </linearGradient>
+    <filter id="tileShadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#041D52" flood-opacity="0.35"/>
+    </filter>
+    <filter id="glyphShadow" x="200" y="250" width="640" height="560" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#06307E" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#tileShadow)">
+    <rect x="80" y="64" width="864" height="864" rx="204" fill="url(#tile)"/>
+  </g>
+  <rect x="80" y="64" width="864" height="864" rx="204" fill="url(#gloss)"/>
+  <rect x="82" y="66" width="860" height="860" rx="202" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="4"/>
+
+  <g filter="url(#glyphShadow)" stroke-linecap="round" stroke-linejoin="round" stroke-width="84">
+    <!-- download / remote -> local -->
+    <path d="M716 604H330M424 512L320 604L424 696" stroke="url(#arrowBack)"/>
+    <!-- upload / local -> remote -->
+    <path d="M308 388H694M600 296L704 388L600 480" stroke="#FFFFFF"/>
+  </g>
+</svg>

@@ -1,8 +1,108 @@
 # TRM-Connect
 
-A modern, animated Windows desktop client for **SFTP, SCP, FTP and FTPS** file
-transfer — functionally in the spirit of WinSCP, with a contemporary,
-GPU-accelerated UI.
+A modern, animated Windows desktop client for **SFTP, SCP, FTP and FTPS**
+file transfer — in the spirit of WinSCP, with a Windows 11 Fluent/Mica UI,
+an integrated SSH terminal, and a German/English interface.
+
+> **Screenshots:** this build was put together in a Linux sandbox with no
+> real Windows machine or GPU compositor available, so no live screenshots
+> could be captured for this README. Once you've built or installed the
+> app for real, drop a few PNGs into `docs/screenshots/` and link them
+> here (the dual-pane browser, Site Manager, Settings, and the SSH
+> terminal are the most representative views).
+
+## Download
+
+Grab the latest Windows installer from the
+**[Releases page](https://github.com/derdasmax/TRM-Connect/releases/latest)**
+— both an NSIS installer (`.exe`) and an MSI package are published with
+every release; either one works, the NSIS build is the one the in-app
+updater uses. See [CHANGELOG.md](CHANGELOG.md) for what's new in each
+version (in German and English).
+
+## Quick start
+
+1. Run the installer and launch TRM-Connect.
+2. **Site Manager** (toolbar) → **Add server**, or just **Quick Connect**
+   for a one-off connection — host, port, protocol, username and either a
+   password, a private key (your own file, or one generated/imported under
+   Settings → SSH keys), or an SSH agent.
+3. First connection to a new host shows its SSH host key fingerprint; pin
+   it once you've confirmed it's the right server, and TRM-Connect will
+   refuse to reconnect silently if it ever changes.
+4. Drag files between the local and remote panes, or select them and use
+   the transfer arrow — transfers run in the background queue at the
+   bottom, with pause/resume/cancel and a configurable number running in
+   parallel (Settings → Transfers).
+5. Right-click a remote site's folder for **Open terminal here** to drop
+   into a real SSH shell on the same connection, cd'd into that
+   directory.
+
+## Features
+
+**Connections**
+- SFTP, SCP, FTP and FTPS, each with a dedicated protocol implementation
+  (not a generic wrapper) — `chmod`, symlinks, and remote hashing
+  (checksums) work correctly per-protocol instead of being faked.
+- SSH keys: generate new Ed25519 keys, import existing OpenSSH or PuTTY
+  (`.ppk`) keys, and pick one per site instead of typing a raw file path.
+- An integrated SSH terminal (xterm.js) over the same session and
+  credentials as an active SFTP/SCP connection — no second login.
+- Import sites from WinSCP, FileZilla or PuTTY's own exported
+  configuration files.
+- Trust-on-first-use host key verification with a pinned fingerprint and a
+  hard failure (not a silent accept) on a later mismatch.
+
+**Browsing & transfers**
+- Dual-pane browser with a virtualized file list (smooth with tens of
+  thousands of entries), breadcrumbs, multi-select, drag & drop both ways,
+  and full keyboard operability.
+- A configurable Quick Access bar (Desktop, Downloads, Documents, custom
+  folders, saved remote sites) in your choice of position — top, titlebar,
+  sidebar, or inside each pane.
+- Background transfer queue: pause/resume/cancel per task or globally,
+  live speed/ETA, drag-to-reorder, per-transfer and global bandwidth caps,
+  and a configurable number of transfers running at once.
+- Real resume-by-offset for an interrupted SFTP/FTP transfer, instead of
+  starting over from scratch.
+- Quick Look previews (text with syntax highlighting, images, PDFs) with
+  inline editing and re-upload, plus "open in an external editor"
+  (your system default, or a configured one) with automatic re-upload on
+  save.
+- A permissions (chmod) dialog with a checkbox grid, an octal field, an
+  optional recursive apply, and owner/group display.
+- Intelligent directory sync with a diff preview before applying it.
+- A command palette (Ctrl+K) with fuzzy search over actions and saved
+  connections, multiple connection tabs, and session restore after a
+  restart.
+
+**Customization & sync**
+- A German/English interface, defaulting to the Windows system language
+  and switchable under Settings → Appearance.
+- Dark and light themes, six accent colors, and a "reduce motion" toggle.
+- Optional encrypted sync of your sites and a handful of settings through
+  any server you're already connected to (no separate account or
+  backend), or as a local password-encrypted export/import file.
+- Portable mode: keeps data next to the app instead of in your user
+  profile, so it runs from a USB stick.
+
+**Updates & reliability**
+- An in-app updater (GitHub Releases-backed, signed builds) with
+  Markdown-formatted release notes, a "What's new" dialog after an
+  update, a "skip this version" option, and a Stable/Beta channel.
+- Rotating log files plus a one-click "Report a problem" export (zipped
+  logs + sanitized system info, no passwords or hosts) for bug reports.
+- A global error boundary (a "Reload" action instead of a blank screen)
+  and automated tests (Vitest for the frontend, Rust unit tests for the
+  transfer engine) running in CI on every change.
+
+## Language / Sprache
+
+The interface is available in German and English. It follows the Windows
+system language by default; change it any time under **Settings →
+Appearance → Language** (**Einstellungen → Darstellung → Sprache**). Only
+the core chrome and settings are fully translated so far — see
+[CHANGELOG.md](CHANGELOG.md) for the current state.
 
 ## Stack, and why
 
@@ -10,20 +110,15 @@ GPU-accelerated UI.
 |---|---|---|
 | Shell | **Tauri v2** | A native Rust process + the OS's own WebView2 on Windows gives a small installer, low idle RAM, and native OS integration (file dialogs, drag & drop, credential store), while the UI is a normal, fast-iterating web app. |
 | Backend | **Rust** | Memory-safe systems language, first-class async (Tokio), and a mature crypto/SSH ecosystem — a good fit for a network-heavy, security-sensitive client. |
-| SFTP/SCP | `russh` + `russh-sftp` | Pure-Rust SSH implementation (no OpenSSL/libssh2 linking headaches when cross-building for Windows), actively maintained, async-native. |
+| SFTP/SCP/Terminal | `russh` + `russh-sftp` | Pure-Rust SSH implementation (no OpenSSL/libssh2 linking headaches when cross-building for Windows), actively maintained, async-native; the same session also opens the interactive terminal's shell channel. |
 | FTP/FTPS | `suppaftp` + `rustls` | Async, Tokio-native FTP client with explicit/implicit FTPS over rustls (no OpenSSL dependency either). |
-| Secrets | AES-256-GCM, key from OS keyring (**DPAPI** on Windows) or **Argon2id** master password | Matches the brief's own suggestion; DPAPI-backed by default so there's nothing to remember, with a master-password mode as an opt-in alternative. |
-| Frontend | **React + TypeScript + Tailwind v4 + Framer Motion** | Modern, animated UI with a short iteration loop; Tailwind v4's CSS-first theming keeps the design system in one place; Framer Motion gives cheap, GPU-accelerated transitions that stay snappy. |
+| Secrets | AES-256-GCM, key from OS keyring (**DPAPI** on Windows) or **Argon2id** master password | DPAPI-backed by default so there's nothing to remember, with a master-password mode as an alternative; the same scheme encrypts the optional cloud/local sync export. |
+| Frontend | **React 19 + TypeScript + Tailwind v4 + Framer Motion** | Modern, animated UI with a short iteration loop; Tailwind v4's CSS-first theming keeps the design system in one place; Framer Motion gives cheap, GPU-accelerated transitions that stay snappy. |
+| Terminal UI | `@xterm/xterm` | The same terminal emulator VS Code and Hyper use, for the integrated SSH terminal tab. |
 | Lists | `@tanstack/react-virtual` | Directories with thousands of entries stay smooth — only visible rows are rendered. |
-| State | Zustand | Minimal boilerplate, no context-provider ceremony, easy to reason about for a handful of largely-independent stores (sites, transfers, settings). |
-| Installer | **Tauri bundler** (NSIS + MSI) via GitHub Actions on `windows-latest` | Tauri's bundler produces both a `.exe` (NSIS) and `.msi` in one build; building on an actual Windows runner sidesteps the usual cross-compilation pain of GUI toolkits. |
-
-WPF/WinUI 3 was the other realistic option, and would have won on deeper native
-Explorer integration (context-menu extensions, ultra-native drag & drop). It
-lost out because Tauri gets a smaller, faster-starting binary and a much
-faster UI iteration loop for the animation-heavy design this brief asks for,
-without giving up meaningful native capability — drag & drop from Explorer,
-OS credential storage and native dialogs are all still first-class.
+| State | Zustand | Minimal boilerplate, easy to reason about for a handful of largely-independent, persisted stores (sites, transfers, settings, ...). |
+| i18n | `i18next` + `react-i18next` | Standard, well-supported React i18n with lazy language switching and a clean JSON resource format per locale. |
+| Installer | **Tauri bundler** (NSIS + MSI) via GitHub Actions on `windows-latest` | Produces both a `.exe` (NSIS) and `.msi` in one build; building on an actual Windows runner sidesteps cross-compilation pain. |
 
 ## Architecture
 
@@ -31,137 +126,43 @@ OS credential storage and native dialogs are all still first-class.
 TRM-Connect/
 ├── src/                          React/TS frontend
 │   ├── components/
-│   │   ├── browser/              Dual-pane file browser (list, breadcrumbs, chmod…)
-│   │   ├── sitemanager/          Site Manager + Quick Connect forms
-│   │   ├── transfers/            Transfer queue panel
-│   │   ├── layout/                Top bar
-│   │   └── ui/                   Button, Modal, ContextMenu, form fields
+│   │   ├── browser/              Dual-pane file browser (list, breadcrumbs, chmod, Quick Look…)
+│   │   ├── sitemanager/           Site Manager + Quick Connect forms
+│   │   ├── transfers/             Transfer queue panel + history
+│   │   ├── terminal/             Integrated SSH terminal (xterm.js)
+│   │   ├── quickaccess/          Quick Access bar
+│   │   ├── settings/              Settings sections (Appearance, SSH keys, Import & export, Updates, …)
+│   │   ├── layout/                Title bar, top bar, splash, command palette, What's new
+│   │   └── ui/                   Button, Modal, ContextMenu, Select, form fields
 │   ├── hooks/usePane.ts          Shared local/remote directory-browsing state machine
-│   ├── store/                    Zustand stores: sites, transfers, settings
-│   └── lib/                      Typed Tauri command wrappers, formatting, types
+│   ├── i18n/                     i18next setup + de/en resource files
+│   ├── store/                    Zustand stores: sites, transfers, settings, updates, …
+│   └── lib/                      Typed Tauri command wrappers, formatting, markdown, types
 │
 └── src-tauri/                    Rust backend
     ├── src/                      Tauri command layer + app state (thin)
-    │   ├── commands/             sites.rs, connection.rs, browse.rs, transfer.rs
-    │   └── state.rs              AppState: site store, active connections, transfer engine
-    └── crates/trm-core/          Protocol-agnostic engine (no Tauri/GUI dependency)
+    │   ├── commands/              sites.rs, browse.rs, transfer.rs, terminal.rs, ssh_keys.rs,
+    │   │                          site_import.rs, config_export.rs, beta_update.rs, …
+    │   └── state.rs               AppState: site store, active connections, transfer engine
+    └── crates/trm-core/           Protocol-agnostic engine (no Tauri/GUI dependency)
         └── src/
-            ├── model/            SiteProfile, DirEntry, TransferTask, …
-            ├── crypto/           AES-256-GCM secret encryption (keyring or master password)
-            ├── storage/          Encrypted-at-rest Site Manager persistence
-            ├── protocol/         `FileTransferClient` trait + sftp.rs, scp.rs, ftp.rs, ssh_session.rs
-            ├── transfer/         Background queue: pause/resume/cancel, progress/speed/ETA
-            └── local.rs          Local filesystem pane operations
+            ├── model/             SiteProfile, DirEntry, TransferTask, …
+            ├── crypto/            AES-256-GCM secret encryption (keyring or master password)
+            ├── storage/           Encrypted-at-rest Site Manager persistence
+            ├── ssh_keys.rs        Ed25519 generation, OpenSSH/PuTTY import
+            ├── protocol/          `FileTransferClient` trait + sftp.rs, scp.rs, ftp.rs, ssh_session.rs
+            ├── transfer/          Background queue: pause/resume/cancel, configurable parallelism
+            └── local.rs           Local filesystem pane operations
 ```
 
 `trm-core` deliberately has **no dependency on Tauri or any GUI toolkit** —
 every protocol client, the crypto/storage layer and the transfer engine are
-plain, testable Rust (`cargo test -p trm-core` runs 5 unit tests covering
-crypto round-trips, encrypted-storage persistence, and local FS listing).
+plain, testable Rust. `cargo test -p trm-core` and `cargo test -p app` run
+unit tests covering crypto round-trips, encrypted-storage persistence,
+local filesystem/symlink handling, sync diffing, and config-import parsing.
 The `src-tauri` crate is a thin adapter that turns `trm-core`'s API into
-`#[tauri::command]`s and forwards transfer progress as window events. This
-split is also why development in this particular sandbox (no GTK/WebKit
-system libraries available on Linux) could still be verified end-to-end for
-the engine, even though the GUI shell itself can only be *built* on
-Windows/macOS/Linux-with-webkit.
-
-## Connections
-
-- **SFTP** — full implementation over `russh`/`russh-sftp`: list/stat/mkdir/
-  remove/rename/chmod/canonicalize, streamed upload/download with
-  pause/cancel checked between chunks.
-- **SCP** — real `scp` wire protocol for transfers; since legacy SCP has no
-  "list directory" primitive, browsing/management (`ls`, `mkdir`, `rm`,
-  `mv`, `chmod`, `readlink`) shells out over the same SSH session, exactly
-  as WinSCP itself does in SCP mode. Requires a POSIX shell + coreutils on
-  the server — use SFTP where available.
-- **FTP/FTPS** — `suppaftp` over Tokio + rustls, both explicit (`AUTH TLS`)
-  and implicit FTPS, active/passive mode. FTP has no permissions model, so
-  `chmod` correctly reports "unsupported" rather than pretending to work.
-- **Host keys** — trust-on-first-use with a visible fingerprint banner and
-  an explicit "trust & remember" action that pins the fingerprint on the
-  saved site; a later mismatch is treated as a hard failure (possible
-  MITM), never silently accepted.
-- **Secrets** — encrypted at rest with AES-256-GCM. Default key source is
-  the OS credential store (`keyring` crate → Windows Credential Manager /
-  DPAPI); a master-password (Argon2id-derived key) backend exists as a
-  drop-in alternative in `trm-core::crypto`, not yet wired to a "set master
-  password" UI flow (see Known limitations).
-
-## Status by milestone
-
-1. **Connection manager + SFTP** — done (Site Manager persistence, encrypted
-   secrets, SFTP connect/list/browse).
-2. **Dual-pane browser** — done (local + remote panes, virtualized lists,
-   breadcrumbs, context menus, mkdir/rename/delete, chmod).
-3. **Transfers with progress** — done (queue, pause/resume/cancel per task
-   or globally, speed/ETA, background — each transfer opens its own
-   connection so browsing never blocks on an active transfer).
-4. **UI polish/animations** — done (dark-first theme, Framer Motion
-   transitions, skeleton loading states, animated transfer queue).
-5. **Installer** — done (Tauri bundler configured for NSIS + MSI; GitHub
-   Actions workflow builds both on `windows-latest` and attaches them to
-   GitHub Releases on version tags).
-
-### What's actually been run, not just compiled
-
-This sandbox has no Windows runner, so the installer itself is unverified —
-`build-windows.yml` producing a real, working `.exe`/`.msi` on
-`windows-latest` should be treated as this project's first real Windows
-build. But the *app* has been run and exercised for real, on Linux, with a
-GTK/WebKit build of the Tauri shell installed in this container:
-`cargo test -p trm-core` (5/5 passing) plus `cargo build -p app` and
-`cargo clippy` (both clean) were followed by actually launching the app
-under Xvfb and driving it with `xdotool` against a real local `sshd`:
-
-- Quick Connect over real SFTP to `127.0.0.1:2222`, including the
-  trust-on-first-use host key banner with a real fingerprint.
-- Browsing both panes (virtualized list, breadcrumbs, path-edit navigation)
-  against the live remote filesystem.
-- A real upload (`.claude.json`, 37 KB) that completed with a correct,
-  live-updating progress bar, and was verified byte-for-byte on disk
-  afterwards (`ls -la` matched exactly).
-- Protocol switching in the connect form (port/field changes for FTP vs.
-  SFTP), and both dark and light themes.
-
-That pass caught and fixed three real bugs no amount of reading would have:
-1. `TransferEngine::new()` called `tokio::spawn` from inside Tauri's
-   synchronous `setup()` closure, which isn't running inside an entered
-   Tokio runtime — startup reliably panicked. Fixed by wrapping the
-   `AppState::new()` call in `tauri::async_runtime::block_on`.
-2. A `<button>` nested inside another `<button>` in the transfer queue
-   header (invalid HTML) — split into a sibling `<div>`/`<button>` pair.
-3. A real race: for a transfer fast enough to complete before its
-   `enqueue_*` command's promise resolved in the frontend, the
-   `transfer://progress`/`transfer://status` events arrived before the
-   optimistic task entry existed in the store and were silently dropped,
-   leaving the UI stuck at "0 B / 0 B COMPLETED". Fixed with a small
-   pending-event buffer in `useTransferStore` that's replayed once the task
-   is inserted.
-4. (Caught in review, not at runtime) the theme toggle changed state but
-   there was no actual light-mode palette — only a `.dark` class was ever
-   toggled against dark-only colors. Added a real light theme: the
-   `--color-surface-*` tokens swap under `:root:not(.dark)`, plus explicit
-   overrides for the zinc/red/amber/emerald utility classes used for body
-   text and status banners.
-- **Directory sync preview**, **remote-file-in-external-editor** round-trip,
-  and **recursive folder upload/download** (today's transfer engine moves
-  one file per task; a folder drop/selection needs to be expanded into
-  per-file tasks client-side, which isn't wired up yet) are in the original
-  brief but not yet implemented.
-- **SSH agent authentication** is modeled (`AuthMethod::Agent`) but not
-  implemented — currently returns a clear error instead of silently falling
-  back to another method.
-- Master-password vault mode exists in `trm-core` but has no Settings UI
-  toggle yet; DPAPI/keyring mode is the only one reachable from the app
-  today.
-- Pane-to-pane HTML5 drag & drop (as opposed to the Explorer → remote pane
-  native drop, and the toolbar transfer button, both of which work) is
-  implemented but unverified — Tauri's `dragDropEnabled: true` (needed for
-  real Explorer drops) is documented to disable the browser's HTML5 file
-  drag API, so in-pane dragging may not doubles as a working *file* transfer
-  trigger on Windows. The toolbar's transfer button is the reliable path
-  today.
+`#[tauri::command]`s and forwards transfer/terminal events as window
+events.
 
 ## Code signing
 
@@ -181,15 +182,61 @@ first run. To sign it later:
    automatically once a thumbprint/command is configured — no other code
    changes needed.
 
+## Releasing & Updates
+
+The app checks `https://github.com/derdasmax/TRM-Connect/releases/latest/download/latest.json`
+for updates (Stable channel) via `tauri-plugin-updater`, or a floating
+`latest-beta` release's `latest-beta.json` on the Beta channel
+(Settings → Updates), and installs in place through `tauri-plugin-process`'s
+`relaunch()` — no reinstall needed. Every build is signed with an Ed25519
+keypair (`tauri signer generate`); the public half is already in
+`tauri.conf.json` (`plugins.updater.pubkey`), and the private half must
+exist only as the GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — never commit it to the repository.
+
+To ship a release:
+
+1. Add a section for the new version to the top of
+   [CHANGELOG.md](CHANGELOG.md) (English, then the German translation
+   under the same `## [X.Y.Z] - date` heading, further down in the file) —
+   the release workflow lifts this section into the GitHub Release body
+   and the in-app "What's new" dialog.
+2. Bump the version in `package.json`, `package-lock.json`,
+   `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and
+   `src-tauri/tauri.conf.json` (all of them — nothing cross-checks them).
+   A version containing a hyphen (e.g. `1.1.0-beta.1`) is treated as a
+   Beta/pre-release build.
+3. Either push a matching `vX.Y.Z` tag (`git tag v1.0.0 && git push origin
+   v1.0.0`), **or** on GitHub open Actions → "Build Windows installer" →
+   "Run workflow", tick *Publish a GitHub Release* and run it — the tag is
+   then created from the version in `tauri.conf.json`.
+4. `.github/workflows/build-windows.yml`'s `release` job builds, signs,
+   and publishes a **non-draft** GitHub Release with the NSIS/MSI
+   installers, `latest.json`, and this version's CHANGELOG section
+   attached — a draft release never shows up as "latest", so the updater
+   would never find it. A Beta version is additionally published, marked
+   `prerelease`, to the floating `latest-beta` release.
+5. Already-installed copies pick it up next time they check (on startup if
+   "Check for updates automatically" is on in Settings, or via Settings →
+   Updates → "Check for updates" / the Command Palette).
+
 ## Development
 
 ```bash
 npm install
-npm run dev          # Vite dev server
-npm run tauri dev     # full app (requires Rust + platform WebView deps)
-npm run build         # frontend only: tsc + vite build
-cargo test -p trm-core --manifest-path src-tauri/Cargo.toml   # engine unit tests
+npm run dev           # Vite dev server
+npm run tauri dev      # full app (requires Rust + platform WebView deps)
+npm run build          # frontend only: tsc + vite build
+npm run lint            # oxlint
+npm run test            # Vitest (stores, lib functions)
+cargo test --workspace --manifest-path src-tauri/Cargo.toml   # Rust unit tests
 ```
 
 Building the actual Windows installer requires either a Windows machine
-(`npm run tauri build`) or the `build-windows.yml` GitHub Actions workflow.
+(`npm run tauri build`) or the `build-windows.yml` GitHub Actions workflow,
+which also runs on every push/PR to lint, test, and build (without
+publishing) so a broken change never reaches `main`.
+
+## License
+
+[MIT](LICENSE) © TRM-Connect contributors

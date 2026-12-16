@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { Logo } from "../ui/Logo";
 import { useEffect, useRef, useState } from "react";
+import { getAppVersion } from "../../lib/updater";
 import { useSettingsStore } from "../../store/useSettingsStore";
 
 const MIN_DURATION_MS = 5000;
@@ -9,6 +10,9 @@ const BRAND = "TRM-Connect";
 interface SplashScreenProps {
   /** True once the real background initialization (site list, transfers, home dir) has settled. */
   appReady: boolean;
+  /** What App.tsx's startup sequence is doing right now - a real step, not
+   *  a decorative placeholder (see the `loadingStep` state it tracks). */
+  loadingStep?: string;
   /** Called once the splash should be removed from the DOM (after the exit animation). */
   onExited: () => void;
 }
@@ -22,14 +26,20 @@ interface SplashScreenProps {
  * the only exception is `prefers-reduced-motion`/the in-app reduce-motion
  * setting, which is an accessibility accommodation, not a shortcut.
  */
-export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
+export function SplashScreen({ appReady, loadingStep, onExited }: SplashScreenProps) {
   const prefersReducedMotion = useReducedMotion();
   const reduceMotion = useSettingsStore((s) => s.reduceMotion) || prefersReducedMotion;
 
+  const updateChannel = useSettingsStore((s) => s.updateChannel);
   const [elapsedRatio, setElapsedRatio] = useState(0);
   const [exiting, setExiting] = useState(false);
+  const [version, setVersion] = useState<string | null>(null);
   const startRef = useRef(performance.now());
   const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    void getAppVersion().then(setVersion);
+  }, []);
 
   useEffect(() => {
     // Respecting reduced-motion means skipping the manufactured 5s brand
@@ -124,6 +134,16 @@ export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
         <motion.div
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
+          transition={{ duration: 0.3, delay: reduceMotion ? 0 : 0.55 }}
+          className="text-[12px] text-zinc-500"
+        >
+          {version ? `Version ${version}` : ""}
+          {updateChannel === "beta" && <span className="ml-1.5 text-accent-400">Beta</span>}
+        </motion.div>
+
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
           transition={{ duration: 0.4, delay: reduceMotion ? 0 : 0.7 }}
           className="relative h-1 w-48 overflow-hidden rounded-pill bg-surface-2"
         >
@@ -139,6 +159,8 @@ export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
             />
           )}
         </motion.div>
+
+        {loadingStep && <div className="text-[11px] text-zinc-600">{loadingStep}</div>}
       </div>
     </motion.div>
   );

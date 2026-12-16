@@ -1,4 +1,10 @@
 {
+  "splash": {
+    "loadingSites": "Lade Server…",
+    "loadingTransfers": "Lade Übertragungen…",
+    "resolvingHome": "Ermittle Basisordner…",
+    "ready": "Bereit"
+  },
   "sidebar": {
     "nav": {
       "explorer": "Explorer",
@@ -103,7 +109,14 @@
     "about": {
       "heading": "Über",
       "welcomeTour": "Willkommens-Tour",
-      "replay": "Erneut ansehen"
+      "replay": "Erneut ansehen",
+      "channel": "Kanal",
+      "commit": "Commit",
+      "buildDate": "Build-Datum",
+      "tauriVersion": "Tauri",
+      "webviewVersion": "WebView2",
+      "copyInfo": "Infos kopieren",
+      "copied": "Kopiert"
     },
     "legal": {
       "heading": "Rechtliches",

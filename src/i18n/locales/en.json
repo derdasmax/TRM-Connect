@@ -1,4 +1,10 @@
 {
+  "splash": {
+    "loadingSites": "Loading sites…",
+    "loadingTransfers": "Loading transfers…",
+    "resolvingHome": "Resolving home folder…",
+    "ready": "Ready"
+  },
   "sidebar": {
     "nav": {
       "explorer": "Explorer",
@@ -103,7 +109,14 @@
     "about": {
       "heading": "About",
       "welcomeTour": "Welcome tour",
-      "replay": "Replay"
+      "replay": "Replay",
+      "channel": "Channel",
+      "commit": "Commit",
+      "buildDate": "Build date",
+      "tauriVersion": "Tauri",
+      "webviewVersion": "WebView2",
+      "copyInfo": "Copy info",
+      "copied": "Copied"
     },
     "legal": {
       "heading": "Legal",

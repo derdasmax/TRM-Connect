@@ -7,8 +7,8 @@ use serde::Serialize;
 use std::io::Write;
 use tauri::{AppHandle, Manager};
 
-#[derive(Serialize)]
-struct DiagnosticsInfo {
+#[derive(Serialize, Clone)]
+pub struct DiagnosticsInfo {
     app_version: String,
     os: &'static str,
     arch: &'static str,
@@ -17,16 +17,27 @@ struct DiagnosticsInfo {
     generated_at: String,
 }
 
-#[tauri::command]
-pub async fn export_diagnostics(app: AppHandle, destination: String) -> Result<(), String> {
-    let info = DiagnosticsInfo {
+fn collect(app: &AppHandle) -> DiagnosticsInfo {
+    DiagnosticsInfo {
         app_version: app.package_info().version.to_string(),
         os: std::env::consts::OS,
         arch: std::env::consts::ARCH,
         webview_version: tauri::webview_version().ok(),
         portable_mode: trm_core::storage::is_portable(),
         generated_at: chrono::Utc::now().to_rfc3339(),
-    };
+    }
+}
+
+/// Settings -> About ("Info") reads this directly - the same fields
+/// `export_diagnostics` zips up, minus writing anything to disk.
+#[tauri::command]
+pub async fn get_diagnostics_info(app: AppHandle) -> Result<DiagnosticsInfo, String> {
+    Ok(collect(&app))
+}
+
+#[tauri::command]
+pub async fn export_diagnostics(app: AppHandle, destination: String) -> Result<(), String> {
+    let info = collect(&app);
     let info_json = serde_json::to_string_pretty(&info).map_err(|e| e.to_string())?;
 
     let file = std::fs::File::create(&destination).map_err(|e| e.to_string())?;

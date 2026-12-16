@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Bug,
   Check,
+  Clipboard,
   Compass,
   Download,
   ExternalLink,
@@ -36,6 +37,7 @@ import { getAppVersion } from "../../lib/updater";
 import { useToastStore } from "../../store/useToastStore";
 import { friendlyMessage } from "../../lib/friendlyError";
 import { cn } from "../../lib/cn";
+import type { DiagnosticsInfo } from "../../lib/types";
 import { UpdatesSection } from "./UpdatesSection";
 import { QuickAccessSection } from "./QuickAccessSection";
 import { SshKeysSection } from "./SshKeysSection";
@@ -132,13 +134,38 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const [switchingPortable, setSwitchingPortable] = useState(false);
   const [appVersion, setAppVersion] = useState<string | null>(null);
   const [exportingDiagnostics, setExportingDiagnostics] = useState(false);
+  const [diagnosticsInfo, setDiagnosticsInfo] = useState<DiagnosticsInfo | null>(null);
+  const [tauriVersion, setTauriVersion] = useState<string | null>(null);
+  const [infoCopied, setInfoCopied] = useState(false);
+  const updateChannel = useSettingsStore((s) => s.updateChannel);
 
   useEffect(() => {
     if (!open) return;
     setSection(useUiStore.getState().settingsInitialSection);
-    if (isTauri()) void api.isPortableMode().then(setPortable);
+    if (isTauri()) {
+      void api.isPortableMode().then(setPortable);
+      void api.getDiagnosticsInfo().then(setDiagnosticsInfo).catch(() => {});
+      void import("@tauri-apps/api/app").then(({ getTauriVersion }) => getTauriVersion().then(setTauriVersion));
+    }
     void getAppVersion().then(setAppVersion);
   }, [open]);
+
+  function copyAboutInfo() {
+    const lines = [
+      `TRM-Connect ${appVersion ?? "?"}`,
+      `Channel: ${updateChannel}`,
+      `Commit: ${__COMMIT_HASH__}`,
+      `Build date: ${__BUILD_DATE__}`,
+      `Tauri: ${tauriVersion ?? "?"}`,
+      `WebView2: ${diagnosticsInfo?.webview_version ?? "?"}`,
+      `OS: ${diagnosticsInfo?.os ?? "?"} (${diagnosticsInfo?.arch ?? "?"})`,
+      `Portable mode: ${portable ? "on" : "off"}`,
+    ];
+    void navigator.clipboard.writeText(lines.join("\n")).then(() => {
+      setInfoCopied(true);
+      setTimeout(() => setInfoCopied(false), 1500);
+    });
+  }
 
   async function togglePortable() {
     if (portable === null || switchingPortable) return;
@@ -426,6 +453,24 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 description={appVersion ? `Version ${appVersion}` : "Version unavailable"}
                 control={<span />}
               />
+              <div className="rounded-card border border-surface-border bg-surface-2/50 p-3 text-[12px]">
+                <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-zinc-400">
+                  <span>{t("settings.about.channel")}</span>
+                  <span className="text-zinc-200">{updateChannel === "beta" ? "Beta" : "Stable"}</span>
+                  <span>{t("settings.about.commit")}</span>
+                  <span className="font-mono text-zinc-200">{__COMMIT_HASH__}</span>
+                  <span>{t("settings.about.buildDate")}</span>
+                  <span className="text-zinc-200">{new Date(__BUILD_DATE__).toLocaleString()}</span>
+                  <span>{t("settings.about.tauriVersion")}</span>
+                  <span className="text-zinc-200">{tauriVersion ?? "…"}</span>
+                  <span>{t("settings.about.webviewVersion")}</span>
+                  <span className="text-zinc-200">{diagnosticsInfo?.webview_version ?? "…"}</span>
+                </div>
+                <Button variant="ghost" className="mt-3 w-full" onClick={copyAboutInfo}>
+                  {infoCopied ? <Check size={14} /> : <Clipboard size={14} />}
+                  {infoCopied ? t("settings.about.copied") : t("settings.about.copyInfo")}
+                </Button>
+              </div>
               <SettingsCard
                 icon={Compass}
                 title={t("settings.about.welcomeTour")}

@@ -29,6 +29,7 @@ import { useWhatsNewStore } from "./store/useWhatsNewStore";
 export default function App() {
   const [appReady, setAppReady] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [loadingStep, setLoadingStep] = useState(() => i18next.t("splash.loadingSites"));
 
   const { load: loadSites } = useSitesStore();
   const { init: initTransfers } = useTransferStore();
@@ -45,7 +46,11 @@ export default function App() {
     // runs underneath it; `appReady` only tells the splash when it's allowed
     // to close. Per-tab state (home dir, connections) is resolved by each
     // ConnectionWorkspace itself, not here - only app-wide state lives here.
-    Promise.allSettled([loadSites(), initTransfers(), api.localHomeDir()]).then(() => setAppReady(true));
+    Promise.allSettled([
+      loadSites().then(() => setLoadingStep(i18next.t("splash.loadingTransfers"))),
+      initTransfers().then(() => setLoadingStep(i18next.t("splash.resolvingHome"))),
+      api.localHomeDir().then(() => setLoadingStep(i18next.t("splash.ready"))),
+    ]).then(() => setAppReady(true));
     // One-time notice for any saved secret this startup's vault key couldn't
     // decrypt (keyring reset, vault moved to another machine, ...) - cleared
     // server-side the moment this is read, so it never shows twice.
@@ -87,7 +92,9 @@ export default function App() {
 
   return (
     <div className="flex h-screen flex-col text-zinc-200">
-      {showSplash && <SplashScreen appReady={appReady} onExited={() => setShowSplash(false)} />}
+      {showSplash && (
+        <SplashScreen appReady={appReady} loadingStep={loadingStep} onExited={() => setShowSplash(false)} />
+      )}
 
       <AnimatePresence>
         {!showSplash && !onboardingCompleted && (

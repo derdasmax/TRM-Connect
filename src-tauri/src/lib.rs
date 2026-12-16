@@ -131,6 +131,7 @@ pub fn run() {
             commands::portable::is_portable_mode,
             commands::portable::set_portable_mode,
             commands::diagnostics::export_diagnostics,
+            commands::diagnostics::get_diagnostics_info,
             commands::ssh_keys::list_ssh_keys,
             commands::ssh_keys::generate_ssh_key,
             commands::ssh_keys::import_ssh_key,

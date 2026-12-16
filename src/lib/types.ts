@@ -263,3 +263,12 @@ export interface SshKeyInfo {
   comment: string;
   encrypted: boolean;
 }
+
+export interface DiagnosticsInfo {
+  app_version: string;
+  os: string;
+  arch: string;
+  webview_version: string | null;
+  portable_mode: boolean;
+  generated_at: string;
+}

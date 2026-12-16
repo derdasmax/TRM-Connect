@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   CloudSyncPullResult,
   ConnectionInfo,
+  DiagnosticsInfo,
   DirEntry,
   DriveInfo,
   ImportedSites,
@@ -50,6 +51,7 @@ export const api = {
   /** Zips the rotating log files + sanitized system info (no hosts, users
    *  or passwords) to `destination` for the user to attach to a bug report. */
   exportDiagnostics: (destination: string) => invoke<void>("export_diagnostics", { destination }),
+  getDiagnosticsInfo: () => invoke<DiagnosticsInfo>("get_diagnostics_info"),
 
   // -- Quick access ----------------------------------------------------
   knownFolders: () => invoke<KnownFolders>("known_folders"),

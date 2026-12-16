@@ -62,6 +62,12 @@ describe("migrateSettings", () => {
     expect(migrated.maxConcurrentTransfers).toBe(3);
   });
 
+  it("defaults a pre-v9 install's remote-trash fields", () => {
+    const migrated = migrateSettings({ accentColor: "blue" });
+    expect(migrated.useRemoteTrash).toBe(true);
+    expect(migrated.trashRetentionDays).toBe(30);
+  });
+
   it("defaults a pre-v8 install's silent-update scheduling fields", () => {
     const migrated = migrateSettings({ accentColor: "blue" });
     expect(migrated.updateCheckIntervalHours).toBe(4);

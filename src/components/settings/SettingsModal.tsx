@@ -22,6 +22,8 @@ import {
   Scale,
   ShieldCheck,
   Sparkles,
+  TerminalSquare,
+  Trash2,
   X as XIcon,
 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
@@ -41,6 +43,7 @@ import type { DiagnosticsInfo } from "../../lib/types";
 import { UpdatesSection } from "./UpdatesSection";
 import { QuickAccessSection } from "./QuickAccessSection";
 import { SshKeysSection } from "./SshKeysSection";
+import { SnippetsSection } from "./SnippetsSection";
 import { ImportExportSection } from "./ImportExportSection";
 import { LegalSection } from "./LegalSection";
 
@@ -67,6 +70,7 @@ const NAV_ITEMS: { id: SectionId; Icon: ComponentType<{ size?: number; className
   { id: "transfers", Icon: ArrowLeftRight },
   { id: "quickAccess", Icon: Pin },
   { id: "sshKeys", Icon: KeyRound },
+  { id: "snippets", Icon: TerminalSquare },
   { id: "importExport", Icon: Import },
   { id: "updates", Icon: Download },
   { id: "storage", Icon: FolderCog },
@@ -124,6 +128,10 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
     setVerifyChecksumsDefault,
     confirmBeforeDelete,
     setConfirmBeforeDelete,
+    useRemoteTrash,
+    setUseRemoteTrash,
+    trashRetentionDays,
+    setTrashRetentionDays,
     externalEditorPath,
     setExternalEditorPath,
   } = useSettingsStore();
@@ -375,12 +383,37 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 description="Ask before removing files or folders."
                 control={<ToggleSwitch checked={confirmBeforeDelete} onChange={setConfirmBeforeDelete} />}
               />
+
+              <SettingsCard
+                icon={Trash2}
+                title="Use a remote trash"
+                description="Deleting a remote file or folder moves it into a .trm-trash folder next to it instead of removing it right away. Restore it by browsing into .trm-trash; deleting something already in .trm-trash removes it for real."
+                control={<ToggleSwitch checked={useRemoteTrash} onChange={setUseRemoteTrash} />}
+              />
+
+              {useRemoteTrash && (
+                <FieldRow label="Empty trash automatically after (days)">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={trashRetentionDays}
+                    onChange={(e) => setTrashRetentionDays(Number(e.target.value) || 0)}
+                    className="w-20"
+                  />
+                  <p className="mt-1 text-[11px] text-zinc-500">
+                    A trashed item is removed for good the next time you browse the folder it's next to, once it's older than this. 0 disables auto-empty.
+                  </p>
+                </FieldRow>
+              )}
             </div>
           )}
 
           {section === "quickAccess" && <QuickAccessSection />}
 
           {section === "sshKeys" && <SshKeysSection />}
+
+          {section === "snippets" && <SnippetsSection />}
 
           {section === "importExport" && <ImportExportSection />}
 

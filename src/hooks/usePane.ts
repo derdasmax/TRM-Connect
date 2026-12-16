@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { joinPath, parentPath } from "../lib/format";
+import { useSettingsStore } from "../store/useSettingsStore";
 import type { UndoAction } from "../store/useUndoStore";
 import type { DirEntry } from "../lib/types";
+
+/** Where a remote delete goes instead of being removed outright - see
+ *  `useRemoteTrash` in Settings -> ... and `removeSelected` below. Kept
+ *  right next to each deleted item's own parent directory (rather than
+ *  one shared top-level folder) so trashing something deep in a tree
+ *  never needs a cross-directory move on servers that don't support one. */
+const TRASH_DIR_NAME = ".trm-trash";
 
 export type SortKey = "name" | "size" | "modified";
 export type PaneKind = "local" | "remote";
@@ -44,6 +52,36 @@ export interface PaneController {
   chmod: ((path: string, mode: number, recursive?: boolean) => Promise<void>) | null;
 }
 
+/** Fire-and-forget: whenever a directory listing turns up its own
+ *  `.trm-trash` subfolder, opportunistically deletes (for real) whatever's
+ *  inside it older than the configured retention - see `useRemoteTrash`.
+ *  There is deliberately no whole-tree sweep (that would mean recursively
+ *  walking the entire remote filesystem on every connect, which is both
+ *  slow and risky against a large or slow server); a trash folder is only
+ *  ever emptied by revisiting the directory it lives next to. */
+async function autoEmptyTrashIfPresent(connectionId: string, list: DirEntry[]): Promise<void> {
+  const days = useSettingsStore.getState().trashRetentionDays;
+  if (days <= 0) return;
+  const trash = list.find((e) => e.is_dir && e.name === TRASH_DIR_NAME);
+  if (!trash) return;
+  try {
+    const items = await api.listRemoteDir(connectionId, trash.path);
+    const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+    await Promise.all(
+      items.map(async (item) => {
+        const match = /^(\d+)_/.exec(item.name);
+        const trashedAt = match ? Number(match[1]) : NaN;
+        if (!Number.isFinite(trashedAt) || trashedAt >= cutoff) return;
+        await (item.is_dir ? api.remoteRemoveDir(connectionId, item.path) : api.remoteRemoveFile(connectionId, item.path)).catch(
+          () => {},
+        );
+      }),
+    );
+  } catch {
+    // Best-effort housekeeping - never surfaces an error for this.
+  }
+}
+
 /** Detects a Windows-style path (`C:\...`) to pick the right separator. */
 function sepFor(path: string): "/" | "\\" {
   return /^[a-zA-Z]:\\/.test(path) || path.includes("\\") ? "\\" : "/";
@@ -82,6 +120,7 @@ export function usePane(
         if (!cancelled) {
           setEntries(list);
           setSelection(new Set());
+          if (kind === "remote" && connectionId) void autoEmptyTrashIfPresent(connectionId, list);
         }
       })
       .catch((e) => !cancelled && setError(String(e)))
@@ -204,6 +243,10 @@ export function usePane(
   const removeSelected = useCallback(async () => {
     const targets = sorted.filter((e) => selection.has(e.path));
     const failures: string[] = [];
+    // Already browsing .trm-trash: deleting there always means "for real" -
+    // otherwise nothing emptied would ever actually free space.
+    const inTrashAlready = kind === "remote" && path.split(sep).filter(Boolean).pop() === TRASH_DIR_NAME;
+    const useTrash = kind === "remote" && !inTrashAlready && useSettingsStore.getState().useRemoteTrash;
     // One failing item (permission denied, file in use, ...) must not abort
     // the rest of the batch, and the pane must always refresh afterward -
     // previously an unhandled rejection here silently stopped the loop and
@@ -213,6 +256,16 @@ export function usePane(
         if (kind === "local") {
           if (t.is_dir) await api.localRemoveDir(t.path);
           else await api.localRemoveFile(t.path);
+        } else if (useTrash) {
+          const trashDir = joinPath(parentPath(t.path, sep), TRASH_DIR_NAME, sep);
+          // Already exists on every delete after the first - any mkdir
+          // failure here is swallowed, since a *real* problem (permission
+          // denied, read-only mount, ...) still surfaces loudly from the
+          // rename right below, which is what actually matters.
+          await api.remoteMkdir(connectionId as string, trashDir).catch(() => {});
+          const trashPath = joinPath(trashDir, `${Date.now()}_${t.name}`, sep);
+          await api.remoteRename(connectionId as string, t.path, trashPath);
+          pushUndo({ type: "rename", kind, connectionId, from: t.path, to: trashPath });
         } else {
           if (t.is_dir) await api.remoteRemoveDir(connectionId as string, t.path);
           else await api.remoteRemoveFile(connectionId as string, t.path);
@@ -223,7 +276,7 @@ export function usePane(
     }
     refresh();
     return failures;
-  }, [kind, connectionId, sorted, selection, refresh]);
+  }, [kind, connectionId, sorted, selection, refresh, path, sep, pushUndo]);
 
   const rename = useCallback(
     async (p: string, newName: string) => {

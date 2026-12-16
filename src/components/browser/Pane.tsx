@@ -16,6 +16,7 @@ import {
   Eye,
   ExternalLink,
   TerminalSquare,
+  RotateCcw,
 } from "lucide-react";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { FileList } from "./FileList";
@@ -29,8 +30,9 @@ import { ContextMenu, type MenuItem } from "../ui/ContextMenu";
 import { ChmodDialog } from "./ChmodDialog";
 import { ErrorNotice } from "../common/ErrorNotice";
 import { ConnectionStatusIcon } from "../../lib/ConnectionStatusIcon";
-import { joinPath, formatBytes } from "../../lib/format";
+import { joinPath, parentPath, formatBytes } from "../../lib/format";
 import { useSettingsStore } from "../../store/useSettingsStore";
+import { api } from "../../lib/api";
 import { useExternalEditorStore } from "../../store/useExternalEditorStore";
 import { useToastStore } from "../../store/useToastStore";
 import { friendlyMessage } from "../../lib/friendlyError";
@@ -98,6 +100,23 @@ export function Pane({
     else void performDelete();
   }
 
+  // Only true while actually browsing a .trm-trash folder (see usePane's
+  // removeSelected) - offers "Restore" there instead of the regular delete
+  // flow applying twice.
+  const inTrash = pane.kind === "remote" && pane.path.split(pane.sep).filter(Boolean).pop() === ".trm-trash";
+
+  async function restoreFromTrash(entry: DirEntry) {
+    if (!pane.connectionId) return;
+    const strippedName = entry.name.replace(/^\d+_/, "");
+    const destination = joinPath(parentPath(parentPath(entry.path, pane.sep), pane.sep), strippedName, pane.sep);
+    try {
+      await api.remoteRename(pane.connectionId, entry.path, destination);
+      pane.refresh();
+    } catch (e) {
+      useToastStore.getState().push({ kind: "error", title: `Couldn't restore ${strippedName}`, message: friendlyMessage(String(e)) });
+    }
+  }
+
   async function openInExternalEditor(entry: DirEntry) {
     if (!pane.connectionId) return;
     try {
@@ -155,6 +174,9 @@ export function Pane({
                   onClick: () => onOpenTerminalHere((menu.entry as DirEntry).path),
                 },
               ]
+            : []),
+          ...(inTrash
+            ? [{ label: "Restore", icon: RotateCcw, onClick: () => void restoreFromTrash(menu.entry as DirEntry) }]
             : []),
           { label: "Delete", icon: Trash2, danger: true, separatorBefore: true, onClick: requestDelete },
         ]

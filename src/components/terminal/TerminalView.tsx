@@ -22,6 +22,10 @@ interface TerminalViewProps {
    *  value present at mount time is used; this view opens exactly one
    *  shell for the lifetime of the connection tab. */
   initialCwd?: string | null;
+  /** Reports the live terminal id once the shell connects (and `null` once
+   *  it closes) - lets the owning tab run command snippets against it from
+   *  outside this component. */
+  onReady?: (terminalId: string | null) => void;
 }
 
 function shellQuote(path: string): string {
@@ -37,7 +41,7 @@ function readThemeColor(name: string): string {
  *  user is looking at the file browser instead - unmounting would kill the
  *  shell and lose scrollback for no reason, the same tradeoff the app
  *  already makes for background tabs. */
-export function TerminalView({ connectionId, initialCwd }: TerminalViewProps) {
+export function TerminalView({ connectionId, initialCwd, onReady }: TerminalViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -73,6 +77,7 @@ export function TerminalView({ connectionId, initialCwd }: TerminalViewProps) {
         }
         terminalId = id;
         term.reset();
+        onReady?.(id);
 
         unlistenData = await listen<TerminalDataEvent>("terminal://data", (event) => {
           if (event.payload.terminalId !== terminalId) return;
@@ -109,6 +114,7 @@ export function TerminalView({ connectionId, initialCwd }: TerminalViewProps) {
       unlistenData?.();
       unlistenClosed?.();
       if (terminalId) void api.closeTerminal(terminalId);
+      onReady?.(null);
       term.dispose();
     };
     // Intentionally only re-runs if the connection itself changes - this

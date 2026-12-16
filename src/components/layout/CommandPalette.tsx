@@ -12,12 +12,14 @@ import {
   Server,
   Settings,
   Sun,
+  TerminalSquare,
   Undo2,
   Unplug,
   X,
   XCircle,
 } from "lucide-react";
 import { fuzzyScore } from "../../lib/fuzzy";
+import { renderSnippet } from "../../lib/snippets";
 import { useSettingsStore } from "../../store/useSettingsStore";
 import { useSitesStore } from "../../store/useSitesStore";
 import { useTabsStore } from "../../store/useTabsStore";
@@ -46,6 +48,7 @@ export function CommandPalette() {
   const theme = useSettingsStore((s) => s.theme);
   const actions = useUiStore((s) => s.activeWorkspaceActions);
   const recentPathsBySite = useRecentPathsStore((s) => s.bySite);
+  const commandSnippets = useSettingsStore((s) => s.commandSnippets);
 
   const commands = useMemo<Command[]>(() => {
     const list: Command[] = [
@@ -148,10 +151,21 @@ export function CommandPalette() {
           });
         }
       }
+      if (actions.runSnippet) {
+        for (const snippet of commandSnippets) {
+          list.push({
+            id: `snippet-${snippet.id}`,
+            label: `Run snippet: ${snippet.name}`,
+            hint: renderSnippet(snippet.template, actions.remotePath ?? "."),
+            Icon: TerminalSquare,
+            run: () => actions.runSnippet?.(renderSnippet(snippet.template, actions.remotePath ?? ".")),
+          });
+        }
+      }
     }
 
     return list;
-  }, [tabs.length, activeTabId, sites, theme, actions, recentPathsBySite]);
+  }, [tabs.length, activeTabId, sites, theme, actions, recentPathsBySite, commandSnippets]);
 
   const filtered = useMemo(() => {
     if (query.trim() === "") return commands;

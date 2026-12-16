@@ -82,6 +82,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
   // and TerminalView opens a real SSH shell channel the moment it mounts.
   const [terminalEverOpened, setTerminalEverOpened] = useState(false);
   const [terminalInitialCwd, setTerminalInitialCwd] = useState<string | null>(null);
+  const [activeTerminalId, setActiveTerminalId] = useState<string | null>(null);
 
   const localPaneRef = useRef<HTMLDivElement>(null);
   const remotePaneRef = useRef<HTMLDivElement>(null);
@@ -324,6 +325,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
       openCloudSync: () => setCloudSyncOpen(true),
       toggleTerminal: supportsTerminal ? () => (terminalOpen ? setTerminalOpen(false) : openTerminalHere()) : undefined,
       terminalOpen,
+      runSnippet: supportsTerminal ? runSnippet : undefined,
     });
     return () => {
       if (useUiStore.getState().activeWorkspaceActions) useUiStore.getState().setActiveWorkspaceActions(null);
@@ -343,6 +345,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
     remotePane.canGoBack,
     remotePane.canGoForward,
     terminalOpen,
+    activeTerminalId,
   ]);
 
   useEffect(() => {
@@ -617,6 +620,19 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
     setTerminalOpen(true);
   }
 
+  function runSnippet(command: string) {
+    if (!activeTerminalId) {
+      useToastStore.getState().push({
+        kind: "info",
+        title: "Open a terminal first",
+        message: "Command snippets run in this connection's terminal - open one, then run the snippet again.",
+      });
+      return;
+    }
+    setTerminalOpen(true);
+    void api.writeTerminal(activeTerminalId, new TextEncoder().encode(command + "\n"));
+  }
+
   async function trustHostKey() {
     if (!hostKeyNotice || !activeSiteId) {
       setHostKeyNotice(null);
@@ -882,7 +898,7 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
         )}
         {terminalEverOpened && connection && (
           <div className={cn("min-h-0 flex-1 p-2", terminalOpen ? "flex" : "hidden")}>
-            <TerminalView connectionId={connection.connection_id} initialCwd={terminalInitialCwd} />
+            <TerminalView connectionId={connection.connection_id} initialCwd={terminalInitialCwd} onReady={setActiveTerminalId} />
           </div>
         )}
         <div className={cn("flex min-h-0 flex-1 gap-2 p-2", terminalOpen && "hidden")}>

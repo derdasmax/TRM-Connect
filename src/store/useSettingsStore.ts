@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, isTauri } from "../lib/api";
 import { setI18nLanguage, type AppLanguage } from "../i18n";
 import { defaultQuickAccessPins, type QuickAccessPin, type QuickAccessPosition } from "../lib/types";
+import { defaultCommandSnippets, type CommandSnippet } from "../lib/snippets";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type AccentColor = "violet" | "blue" | "emerald" | "rose" | "amber" | "cyan";
@@ -25,6 +26,16 @@ interface SettingsState {
   verifyChecksumsDefault: boolean;
   /** Whether to ask for confirmation before deleting files. Off once the user checks "don't ask again". */
   confirmBeforeDelete: boolean;
+  /** When true, a remote delete moves the item into a `.trm-trash` folder
+   *  next to it (see `usePane.removeSelected`) instead of removing it
+   *  outright - restorable until auto-emptied or deleted again from there. */
+  useRemoteTrash: boolean;
+  /** Days a trashed item is kept before the next connect's auto-empty pass
+   *  removes it for good; 0 disables auto-empty entirely. */
+  trashRetentionDays: number;
+  /** User-editable reusable shell commands, run in the active SSH terminal
+   *  from the Command Palette or Settings -> Snippets - see `src/lib/snippets.ts`. */
+  commandSnippets: CommandSnippet[];
   /** Silently check GitHub Releases for a newer build right after the splash screen closes. */
   autoCheckForUpdates: boolean;
   /** Editor binary path for "Open in external editor" on a remote file;
@@ -87,6 +98,12 @@ interface SettingsState {
   setMaxConcurrentTransfers: (v: number) => void;
   setVerifyChecksumsDefault: (v: boolean) => void;
   setConfirmBeforeDelete: (v: boolean) => void;
+  setUseRemoteTrash: (v: boolean) => void;
+  setTrashRetentionDays: (v: number) => void;
+  setCommandSnippets: (v: CommandSnippet[]) => void;
+  addCommandSnippet: (v: CommandSnippet) => void;
+  removeCommandSnippet: (id: string) => void;
+  updateCommandSnippet: (id: string, patch: Partial<CommandSnippet>) => void;
   setAutoCheckForUpdates: (v: boolean) => void;
   setExternalEditorPath: (v: string) => void;
   setSkippedUpdateVersion: (v: string | null) => void;
@@ -131,6 +148,9 @@ export const useSettingsStore = create<SettingsState>()(
       maxConcurrentTransfers: 3,
       verifyChecksumsDefault: false,
       confirmBeforeDelete: true,
+      useRemoteTrash: true,
+      trashRetentionDays: 30,
+      commandSnippets: defaultCommandSnippets(),
       autoCheckForUpdates: true,
       externalEditorPath: "",
       skippedUpdateVersion: null,
@@ -161,6 +181,13 @@ export const useSettingsStore = create<SettingsState>()(
       setMaxConcurrentTransfers: (v) => set({ maxConcurrentTransfers: Math.max(1, Math.min(10, v)) }),
       setVerifyChecksumsDefault: (verifyChecksumsDefault) => set({ verifyChecksumsDefault }),
       setConfirmBeforeDelete: (confirmBeforeDelete) => set({ confirmBeforeDelete }),
+      setUseRemoteTrash: (useRemoteTrash) => set({ useRemoteTrash }),
+      setTrashRetentionDays: (v) => set({ trashRetentionDays: Math.max(0, Math.min(365, v)) }),
+      setCommandSnippets: (commandSnippets) => set({ commandSnippets }),
+      addCommandSnippet: (snippet) => set((s) => ({ commandSnippets: [...s.commandSnippets, snippet] })),
+      removeCommandSnippet: (id) => set((s) => ({ commandSnippets: s.commandSnippets.filter((sn) => sn.id !== id) })),
+      updateCommandSnippet: (id, patch) =>
+        set((s) => ({ commandSnippets: s.commandSnippets.map((sn) => (sn.id === id ? { ...sn, ...patch } : sn)) })),
       setAutoCheckForUpdates: (autoCheckForUpdates) => set({ autoCheckForUpdates }),
       setExternalEditorPath: (externalEditorPath) => set({ externalEditorPath }),
       setSkippedUpdateVersion: (skippedUpdateVersion) => set({ skippedUpdateVersion }),
@@ -211,7 +238,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "trm-connect.settings",
-      version: 8,
+      version: 10,
       migrate: migrateSettings,
     },
   ),
@@ -232,6 +259,8 @@ export const useSettingsStore = create<SettingsState>()(
 // v7 -> v8: introduces silent-update scheduling (check interval, install
 // timing, nightly time, auto-restart) and update-crash / session-restore
 // bookkeeping.
+// v8 -> v9: introduces the remote trash (on by default) and its retention.
+// v9 -> v10: introduces command snippets, seeded with a few examples.
 // Exported (rather than inlined in the `persist` config above) so it can
 // be unit-tested directly against a fake pre-migration state, without
 // spinning up the whole store.
@@ -258,6 +287,9 @@ export function migrateSettings(persisted: unknown): SettingsState {
   if (state.pendingUpdateVersion === undefined) state.pendingUpdateVersion = null;
   if (state.pendingUpdateBootAttempts === undefined) state.pendingUpdateBootAttempts = 0;
   if (state.badUpdateVersion === undefined) state.badUpdateVersion = null;
+  if (state.useRemoteTrash === undefined) state.useRemoteTrash = true;
+  if (!state.trashRetentionDays) state.trashRetentionDays = 30;
+  if (!state.commandSnippets) state.commandSnippets = defaultCommandSnippets();
   return state;
 }
 

@@ -40,6 +40,11 @@ export interface ActiveWorkspaceActions {
   openCloudSync: () => void;
   toggleTerminal: (() => void) | undefined;
   terminalOpen: boolean;
+  /** Runs a command-snippet's already-rendered text in this tab's SSH
+   *  terminal (opening its panel if it was collapsed). Only defined once a
+   *  terminal has actually been opened at least once for this connection -
+   *  callers fall back to telling the user to open one first. */
+  runSnippet: ((command: string) => void) | undefined;
 }
 
 /** Transient, non-persisted global UI state - things like "is a modal open"
@@ -50,6 +55,7 @@ export type SettingsSection =
   | "transfers"
   | "quickAccess"
   | "sshKeys"
+  | "snippets"
   | "importExport"
   | "updates"
   | "storage"

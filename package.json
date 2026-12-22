@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
+    "i18n:check": "node scripts/check-hardcoded-jsx-text.mjs",
     "preview": "vite preview",
     "tauri": "tauri"
   },

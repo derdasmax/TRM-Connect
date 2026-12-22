@@ -131,7 +131,9 @@ function CenterSearch() {
     >
       <Search size={12} className="shrink-0" />
       <span className="truncate">{t("titleBar.search")}</span>
-      <span className="ml-auto shrink-0 rounded-control bg-surface-3 px-1 py-px text-[10px] text-zinc-500">Ctrl+K</span>
+      <span className="ml-auto shrink-0 rounded-control bg-surface-3 px-1 py-px text-[10px] text-zinc-500">
+        {t("titleBar.searchShortcut")}
+      </span>
     </button>
   );
 }
@@ -176,7 +178,7 @@ export function TitleBar() {
           className="no-drag shrink-0 rounded-pill bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 transition-colors hover:bg-surface-3 hover:text-zinc-300"
         >
           v{appVersion ?? "…"}
-          {betaChannel && <span className="ml-1 text-accent-400">Beta</span>}
+          {betaChannel && <span className="ml-1 text-accent-400">{t("titleBar.betaBadge")}</span>}
         </button>
 
         <NavArrows />

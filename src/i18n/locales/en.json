@@ -61,7 +61,9 @@
     "import": "Import",
     "export": "Export",
     "hide": "Hide",
-    "show": "Show"
+    "show": "Show",
+    "add": "Add",
+    "remove": "Remove"
   },
   "titleBar": {
     "search": "Search or connect…",
@@ -72,7 +74,9 @@
     "minimize": "Minimize",
     "maximize": "Maximize",
     "restore": "Restore",
-    "close": "Close"
+    "close": "Close",
+    "searchShortcut": "Ctrl+K",
+    "betaBadge": "Beta"
   },
   "topBar": {
     "siteManager": "Site Manager",
@@ -122,7 +126,8 @@
       "heading": "Storage",
       "portableMode": "Portable mode",
       "reportProblem": "Report a problem",
-      "externalEditor": "External editor"
+      "externalEditor": "External editor",
+      "portableModeDesktopOnly": "Portable mode is only available in the desktop app."
     },
     "about": {
       "heading": "About",
@@ -197,6 +202,43 @@
         "trademarks": "Trademark Notice",
         "security": "Security Policy"
       }
+    },
+    "transfers": {
+      "trashRetentionHint": "A trashed item is removed for good the next time you browse the folder it's next to, once it's older than this. 0 disables auto-empty.",
+      "trayIconHeading": "Tray icon",
+      "globalHotkeyHint": "Shows or hides the window from anywhere, e.g. \"CommandOrControl+Alt+T\". Clear it to disable."
+    },
+    "quickAccess": {
+      "heading": "Quick access",
+      "showBar": "Show quick access bar",
+      "showBarDescription": "Pinned folders for fast navigation, like Explorer's sidebar.",
+      "positionLabel": "Position",
+      "position": {
+        "top": "Top",
+        "titlebar": "Titlebar",
+        "sidebar": "Sidebar",
+        "pane": "Pane"
+      },
+      "showNames": "Show names",
+      "showNamesTitlebarHint": "Always icon-only in the titlebar; name shows as a tooltip.",
+      "showNamesHint": "Icon and name, instead of icons only.",
+      "standardFolders": "Standard folders",
+      "folder": {
+        "desktop": "Desktop",
+        "downloads": "Downloads",
+        "documents": "Documents",
+        "pictures": "Pictures",
+        "videos": "Videos",
+        "music": "Music",
+        "home": "User folder",
+        "this_pc": "This PC"
+      },
+      "allPins": "All pins",
+      "noPins": "No pins yet.",
+      "addFolder": "Add folder…",
+      "resetToDefault": "Reset to default",
+      "addNetworkPath": "Add a network path",
+      "changeColor": "Change color"
     }
   },
   "quickAccess": {
@@ -219,5 +261,9 @@
     "andMore_other": "… and {{count}} more",
     "dontAskAgain": "Don't ask me again",
     "moveToTrash": "Move to trash"
+  },
+  "fileList": {
+    "filesCount_one": "{{count}} file",
+    "filesCount_other": "{{count}} files"
   }
 }

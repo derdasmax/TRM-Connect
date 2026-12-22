@@ -1,5 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes, formatDate, permissionsToString } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { isTypingTarget } from "../../lib/dom";
@@ -58,6 +59,7 @@ export function FileList({
   showPermissions,
   dropHighlight,
 }: FileListProps) {
+  const { t } = useTranslation();
   const parentRef = useRef<HTMLDivElement>(null);
   // Whether this pane is the one keyboard shortcuts (Delete, Space, arrow
   // navigation) should act on - true while the mouse hovers it *or* it holds
@@ -276,12 +278,12 @@ export function FileList({
         startRawY: e.clientY,
         moved: false,
         paths: dragEntries.map((en) => en.path),
-        name: dragEntries.length === 1 ? dragEntries[0].name : `${dragEntries.length} Dateien`,
+        name: dragEntries.length === 1 ? dragEntries[0].name : t("fileList.filesCount", { count: dragEntries.length }),
         count: dragEntries.length,
         totalSize: dragEntries.reduce((sum, en) => sum + en.size, 0),
       };
     },
-    [pane],
+    [pane, t],
   );
 
   const beginDrag = useCallback(

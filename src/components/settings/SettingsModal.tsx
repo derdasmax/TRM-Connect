@@ -415,13 +415,13 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                     onChange={(e) => setTrashRetentionDays(Number(e.target.value) || 0)}
                     className="w-20"
                   />
-                  <p className="mt-1 text-[11px] text-zinc-500">
-                    A trashed item is removed for good the next time you browse the folder it's next to, once it's older than this. 0 disables auto-empty.
-                  </p>
+                  <p className="mt-1 text-[11px] text-zinc-500">{t("settings.transfers.trashRetentionHint")}</p>
                 </FieldRow>
               )}
 
-              <h4 className="mb-1 mt-2 font-display text-[13px] font-semibold text-zinc-300">Tray icon</h4>
+              <h4 className="mb-1 mt-2 font-display text-[13px] font-semibold text-zinc-300">
+                {t("settings.transfers.trayIconHeading")}
+              </h4>
 
               <SettingsCard
                 icon={Minimize2}
@@ -444,9 +444,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   placeholder="CommandOrControl+Alt+T"
                   className="w-56 font-mono text-[12px]"
                 />
-                <p className="mt-1 text-[11px] text-zinc-500">
-                  Shows or hides the window from anywhere, e.g. "CommandOrControl+Alt+T". Clear it to disable.
-                </p>
+                <p className="mt-1 text-[11px] text-zinc-500">{t("settings.transfers.globalHotkeyHint")}</p>
               </FieldRow>
             </div>
           )}
@@ -477,7 +475,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   }
                 />
               ) : (
-                <p className="text-[13px] text-zinc-500">Portable mode is only available in the desktop app.</p>
+                <p className="text-[13px] text-zinc-500">{t("settings.storage.portableModeDesktopOnly")}</p>
               )}
 
               <SettingsCard

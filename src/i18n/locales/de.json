@@ -61,7 +61,9 @@
     "import": "Importieren",
     "export": "Exportieren",
     "hide": "Verbergen",
-    "show": "Anzeigen"
+    "show": "Anzeigen",
+    "add": "Hinzufügen",
+    "remove": "Entfernen"
   },
   "titleBar": {
     "search": "Suchen oder verbinden…",
@@ -72,7 +74,9 @@
     "minimize": "Minimieren",
     "maximize": "Maximieren",
     "restore": "Wiederherstellen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "searchShortcut": "Strg+K",
+    "betaBadge": "Beta"
   },
   "topBar": {
     "siteManager": "Sites verwalten",
@@ -122,7 +126,8 @@
       "heading": "Speicher",
       "portableMode": "Portabler Modus",
       "reportProblem": "Problem melden",
-      "externalEditor": "Externer Editor"
+      "externalEditor": "Externer Editor",
+      "portableModeDesktopOnly": "Der portable Modus ist nur in der Desktop-App verfügbar."
     },
     "about": {
       "heading": "Über",
@@ -197,6 +202,43 @@
         "trademarks": "Markenhinweise",
         "security": "Sicherheitsrichtlinie"
       }
+    },
+    "transfers": {
+      "trashRetentionHint": "Ein Element im Papierkorb wird beim nächsten Besuch des zugehörigen Ordners endgültig gelöscht, sobald es älter als dieser Wert ist. 0 deaktiviert das automatische Leeren.",
+      "trayIconHeading": "Infobereich-Symbol",
+      "globalHotkeyHint": "Zeigt das Fenster von überall oder blendet es aus, z. B. \"CommandOrControl+Alt+T\". Leer lassen zum Deaktivieren."
+    },
+    "quickAccess": {
+      "heading": "Schnellzugriff",
+      "showBar": "Schnellzugriffsleiste anzeigen",
+      "showBarDescription": "Angeheftete Ordner für schnelle Navigation, wie die Seitenleiste im Explorer.",
+      "positionLabel": "Position",
+      "position": {
+        "top": "Oben",
+        "titlebar": "Titelleiste",
+        "sidebar": "Seitenleiste",
+        "pane": "Bereich"
+      },
+      "showNames": "Namen anzeigen",
+      "showNamesTitlebarHint": "In der Titelleiste immer nur Symbole; der Name erscheint als Tooltip.",
+      "showNamesHint": "Symbol und Name statt nur Symbole.",
+      "standardFolders": "Standardordner",
+      "folder": {
+        "desktop": "Desktop",
+        "downloads": "Downloads",
+        "documents": "Dokumente",
+        "pictures": "Bilder",
+        "videos": "Videos",
+        "music": "Musik",
+        "home": "Benutzerordner",
+        "this_pc": "Dieser PC"
+      },
+      "allPins": "Alle Pins",
+      "noPins": "Noch keine Pins.",
+      "addFolder": "Ordner hinzufügen…",
+      "resetToDefault": "Auf Standard zurücksetzen",
+      "addNetworkPath": "Netzwerkpfad hinzufügen",
+      "changeColor": "Farbe ändern"
     }
   },
   "quickAccess": {
@@ -219,5 +261,9 @@
     "andMore_other": "… und {{count}} weitere",
     "dontAskAgain": "Nicht erneut fragen",
     "moveToTrash": "In den Papierkorb verschieben"
+  },
+  "fileList": {
+    "filesCount_one": "{{count}} Datei",
+    "filesCount_other": "{{count}} Dateien"
   }
 }

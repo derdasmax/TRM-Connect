@@ -16,23 +16,18 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-3 font-display text-base font-semibold text-zinc-100">{children}</h3>;
 }
 
-const STANDARD_FOLDERS: { path: string; label: string; iconKey: PinIconKey }[] = [
-  { path: "desktop", label: "Desktop", iconKey: "desktop" },
-  { path: "downloads", label: "Downloads", iconKey: "downloads" },
-  { path: "documents", label: "Documents", iconKey: "documents" },
-  { path: "pictures", label: "Pictures", iconKey: "pictures" },
-  { path: "videos", label: "Videos", iconKey: "videos" },
-  { path: "music", label: "Music", iconKey: "music" },
-  { path: "home", label: "User folder", iconKey: "home" },
-  { path: "this_pc", label: "This PC", iconKey: "this_pc" },
+const STANDARD_FOLDERS: { path: string; iconKey: PinIconKey }[] = [
+  { path: "desktop", iconKey: "desktop" },
+  { path: "downloads", iconKey: "downloads" },
+  { path: "documents", iconKey: "documents" },
+  { path: "pictures", iconKey: "pictures" },
+  { path: "videos", iconKey: "videos" },
+  { path: "music", iconKey: "music" },
+  { path: "home", iconKey: "home" },
+  { path: "this_pc", iconKey: "this_pc" },
 ];
 
-const POSITIONS: { id: QuickAccessPosition; label: string }[] = [
-  { id: "top", label: "Top" },
-  { id: "titlebar", label: "Titlebar" },
-  { id: "sidebar", label: "Sidebar" },
-  { id: "pane", label: "Pane" },
-];
+const POSITIONS: QuickAccessPosition[] = ["top", "titlebar", "sidebar", "pane"];
 
 /** A tiny layout diagram for each position option - a window outline with
  *  the Quick Access region (if any) highlighted in accent color, so the
@@ -87,7 +82,13 @@ export function QuickAccessSection() {
   function toggleStandardFolder(folder: (typeof STANDARD_FOLDERS)[number], enabled: boolean) {
     const existing = standardPin(folder.path);
     if (enabled && !existing) {
-      addQuickAccessPin({ id: newPinId(), type: "known", path: folder.path, name: folder.label, iconKey: folder.iconKey });
+      addQuickAccessPin({
+        id: newPinId(),
+        type: "known",
+        path: folder.path,
+        name: t(`settings.quickAccess.folder.${folder.path}`),
+        iconKey: folder.iconKey,
+      });
     } else if (!enabled && existing) {
       removeQuickAccessPin(existing.id);
     }
@@ -122,34 +123,34 @@ export function QuickAccessSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHeading>Quick access</SectionHeading>
+      <SectionHeading>{t("settings.quickAccess.heading")}</SectionHeading>
 
       <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-medium text-zinc-100">Show quick access bar</div>
-          <div className="mt-0.5 text-[12px] text-zinc-500">Pinned folders for fast navigation, like Explorer's sidebar.</div>
+          <div className="text-[13px] font-medium text-zinc-100">{t("settings.quickAccess.showBar")}</div>
+          <div className="mt-0.5 text-[12px] text-zinc-500">{t("settings.quickAccess.showBarDescription")}</div>
         </div>
         <ToggleSwitch checked={quickAccessVisible} onChange={setQuickAccessVisible} />
       </div>
 
       <div>
-        <div className="mb-2 text-xs font-medium text-zinc-400">Position</div>
+        <div className="mb-2 text-xs font-medium text-zinc-400">{t("settings.quickAccess.positionLabel")}</div>
         <div className="flex gap-2">
-          {POSITIONS.map((p) => (
+          {POSITIONS.map((id) => (
             <button
-              key={p.id}
+              key={id}
               type="button"
-              onClick={() => setQuickAccessPosition(p.id)}
+              onClick={() => setQuickAccessPosition(id)}
               className={cn(
                 "flex flex-col items-center gap-1.5 rounded-control border px-2 py-2 transition-colors duration-150 ease-out",
-                quickAccessPosition === p.id
+                quickAccessPosition === id
                   ? "border-accent-600 bg-accent-600/10"
                   : "border-surface-border bg-surface-2 hover:bg-surface-3",
               )}
             >
-              <PositionSketch id={p.id} />
-              <span className={cn("text-[11px]", quickAccessPosition === p.id ? "text-accent-300" : "text-zinc-400")}>
-                {p.label}
+              <PositionSketch id={id} />
+              <span className={cn("text-[11px]", quickAccessPosition === id ? "text-accent-300" : "text-zinc-400")}>
+                {t(`settings.quickAccess.position.${id}`)}
               </span>
             </button>
           ))}
@@ -158,9 +159,11 @@ export function QuickAccessSection() {
 
       <div className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-medium text-zinc-100">Show names</div>
+          <div className="text-[13px] font-medium text-zinc-100">{t("settings.quickAccess.showNames")}</div>
           <div className="mt-0.5 text-[12px] text-zinc-500">
-            {quickAccessPosition === "titlebar" ? "Always icon-only in the titlebar; name shows as a tooltip." : "Icon and name, instead of icons only."}
+            {quickAccessPosition === "titlebar"
+              ? t("settings.quickAccess.showNamesTitlebarHint")
+              : t("settings.quickAccess.showNamesHint")}
           </div>
         </div>
         <ToggleSwitch
@@ -171,7 +174,7 @@ export function QuickAccessSection() {
       </div>
 
       <div>
-        <div className="mb-2 text-xs font-medium text-zinc-400">Standard folders</div>
+        <div className="mb-2 text-xs font-medium text-zinc-400">{t("settings.quickAccess.standardFolders")}</div>
         <div className="grid grid-cols-2 gap-2">
           {STANDARD_FOLDERS.map((folder) => (
             <label
@@ -179,7 +182,9 @@ export function QuickAccessSection() {
               className="flex items-center gap-2.5 rounded-control border border-surface-border bg-surface-2 px-3 py-2"
             >
               <PinIcon icon={folder.iconKey} size={18} />
-              <span className="flex-1 truncate text-[12px] text-zinc-200">{folder.label}</span>
+              <span className="flex-1 truncate text-[12px] text-zinc-200">
+                {t(`settings.quickAccess.folder.${folder.path}`)}
+              </span>
               <ToggleSwitch
                 checked={!!standardPin(folder.path)}
                 onChange={(v) => toggleStandardFolder(folder, v)}
@@ -190,9 +195,11 @@ export function QuickAccessSection() {
       </div>
 
       <div>
-        <div className="mb-2 text-xs font-medium text-zinc-400">All pins</div>
+        <div className="mb-2 text-xs font-medium text-zinc-400">{t("settings.quickAccess.allPins")}</div>
         <div className="flex flex-col gap-1 rounded-card border border-surface-border bg-surface-1 p-1.5">
-          {quickAccessPins.length === 0 && <p className="px-2 py-3 text-center text-[12px] text-zinc-500">No pins yet.</p>}
+          {quickAccessPins.length === 0 && (
+            <p className="px-2 py-3 text-center text-[12px] text-zinc-500">{t("settings.quickAccess.noPins")}</p>
+          )}
           {quickAccessPins.map((pin) => (
             <div key={pin.id}>
               <div
@@ -222,14 +229,14 @@ export function QuickAccessSection() {
                 />
                 {pin.type === "folder" && (
                   <IconButton
-                    title="Change color"
+                    title={t("settings.quickAccess.changeColor")}
                     active={colorPickerId === pin.id}
                     onClick={() => setColorPickerId(colorPickerId === pin.id ? null : pin.id)}
                   >
                     <Palette size={13} />
                   </IconButton>
                 )}
-                <IconButton title="Remove" onClick={() => removeQuickAccessPin(pin.id)}>
+                <IconButton title={t("common.remove")} onClick={() => removeQuickAccessPin(pin.id)}>
                   <Trash2 size={13} />
                 </IconButton>
               </div>
@@ -256,15 +263,15 @@ export function QuickAccessSection() {
 
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={() => void addFolder()}>
-          <Plus size={14} /> Add folder…
+          <Plus size={14} /> {t("settings.quickAccess.addFolder")}
         </Button>
         <Button variant="ghost" onClick={resetQuickAccessToDefault}>
-          <RotateCcw size={14} /> Reset to default
+          <RotateCcw size={14} /> {t("settings.quickAccess.resetToDefault")}
         </Button>
       </div>
 
       <div>
-        <div className="mb-2 text-xs font-medium text-zinc-400">Add a network path</div>
+        <div className="mb-2 text-xs font-medium text-zinc-400">{t("settings.quickAccess.addNetworkPath")}</div>
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Network size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
@@ -277,7 +284,7 @@ export function QuickAccessSection() {
             />
           </div>
           <Button variant="secondary" onClick={addUnc} disabled={!uncDraft.trim()}>
-            <Plus size={14} /> Add
+            <Plus size={14} /> {t("common.add")}
           </Button>
         </div>
       </div>

@@ -10,6 +10,41 @@ There is no v0.1 in this project's history - v0.2.0 is the first version
 that was ever actually released, and its entry below covers everything
 built before that point.
 
+## [1.1.1] - 2026-12-22
+
+### Fixed
+- The "Reconnect to...", host-key-trust and connection-error notice
+  bars were 54px tall (driven by a 36px button) with mismatched
+  top-aligned text/button/X heights and a 24px side margin, 4px wider
+  than every other card in the shell. They're now a single-line,
+  vertically centered ~40px row on the same 8px grid (`mx-2`) as the
+  rest of the shell, with a new `size="sm"` button variant and the
+  action button now rendered as a visible filled pill instead of bare
+  text.
+- A finished upload/download never showed up in the destination pane
+  until you clicked "reload" by hand. The pane that matches a
+  transfer's destination kind/connection/folder now reloads itself
+  automatically once it completes (debounced so a burst of many small
+  transfers coalesces into one reload), keeps the current selection
+  instead of clearing it, and briefly highlights the new file.
+- The delete confirmation always said "This cannot be undone," even
+  for a remote delete with the server-side trash on (the default,
+  undoable with Ctrl+Z). It now shows accurate, context-aware wording
+  (and a neutral "Move to trash" button) when trash applies, keeping
+  the red permanent-delete warning only when it's actually permanent;
+  initial focus now defaults to "Cancel" instead of the dialog's X.
+- Appearance's Light/Dark/System buttons shared one Monitor icon
+  (now Sun/Moon/Monitor); the sidebar's Transfers and Updates entries
+  shared one Download icon (Transfers now gets its own); Site Manager
+  with no saved servers showed its empty state twice.
+- A file-drag label showed the literal German string "N Dateien" even
+  in English mode; Quick Access's settings section and a few
+  remaining Settings/titlebar strings were still hardcoded English
+  despite the rest of their component being translated - all now go
+  through i18n, with a new test enforcing that `en.json` and `de.json`
+  carry the same keys and a script that flags new hardcoded JSX text
+  in already-translated components.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added
@@ -235,6 +270,47 @@ Jede Version oben ist zuerst auf Englisch und dann auf Deutsch angegeben.
 In der Geschichte dieses Projekts gibt es keine v0.1 - v0.2.0 ist die
 erste tatsächlich veröffentlichte Version; ihr Eintrag oben umfasst
 alles, was bis zu diesem Zeitpunkt gebaut wurde.
+
+## [1.1.1] - 2026-12-22
+
+### Behoben
+- Die Infoleisten "Verbindung wiederherstellen zu ...?", Hostkey-Vertrauen
+  und Verbindungsfehler waren 54px hoch (durch einen 36px-Button bedingt),
+  mit nicht ausgerichteten, oben verankerten Text-/Button-/X-Höhen und
+  einem 24px breiten Seitenrand, 4px breiter als jede andere Karte in
+  der Oberfläche. Sie sind jetzt eine einzeilige, vertikal zentrierte
+  Zeile mit ca. 40px Höhe im selben 8px-Raster (`mx-2`) wie der Rest der
+  Oberfläche, mit einer neuen `size="sm"`-Button-Variante; der
+  Aktions-Button wird jetzt als sichtbare, gefüllte Pille statt als
+  bloßer Text dargestellt.
+- Eine fertige Up-/Download erschien im Ziel-Bereich erst nach
+  manuellem Klick auf "Neu laden". Der Bereich, der zu Ziel-Art,
+  -Verbindung und -Ordner einer Übertragung passt, lädt sich jetzt nach
+  deren Abschluss automatisch neu (mit Entprellung, damit viele kleine
+  Übertragungen zu einem einzigen Neuladen zusammengefasst werden),
+  behält die aktuelle Auswahl statt sie zu leeren, und hebt die neue
+  Datei kurz hervor.
+- Der Löschen-Dialog sagte immer "Dies kann nicht rückgängig gemacht
+  werden", selbst bei einem entfernten Löschvorgang mit aktiviertem
+  serverseitigem Papierkorb (Standard, mit Strg+Z rückgängig machbar).
+  Er zeigt jetzt einen passenden, kontextabhängigen Text (und einen
+  neutralen Button "In den Papierkorb verschieben"), wenn der
+  Papierkorb greift, und behält die rote Warnung für endgültige
+  Löschvorgänge; der Fokus liegt jetzt standardmäßig auf "Abbrechen"
+  statt auf dem X.
+- Die Hell/Dunkel/System-Buttons in der Darstellung teilten sich ein
+  Monitor-Symbol (jetzt Sonne/Mond/Monitor); Übertragungen und Updates
+  in der Seitenleiste teilten sich ein Download-Symbol (Übertragungen
+  hat jetzt ein eigenes); die Serververwaltung ohne gespeicherte Server
+  zeigte ihren Leerzustand doppelt.
+- Eine Drag-Beschriftung zeigte die wörtliche deutsche Zeichenkette
+  "N Dateien" auch im englischen Modus; der Schnellzugriff-Abschnitt
+  der Einstellungen sowie einige verbliebene Texte in Einstellungen/
+  Titelleiste waren trotz ansonsten übersetzter Komponente noch fest
+  auf Englisch - alle laufen jetzt über i18n, mit einem neuen Test, der
+  sicherstellt, dass `en.json` und `de.json` dieselben Schlüssel
+  enthalten, und einem Skript, das neuen fest codierten JSX-Text in
+  bereits übersetzten Komponenten erkennt.
 
 ## [1.1.0] - 2026-12-16
 

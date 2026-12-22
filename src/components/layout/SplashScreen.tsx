@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
+import { Logo } from "../ui/Logo";
 import { useEffect, useRef, useState } from "react";
-import { Zap } from "lucide-react";
+import { getAppVersion } from "../../lib/updater";
 import { useSettingsStore } from "../../store/useSettingsStore";
 
 const MIN_DURATION_MS = 5000;
@@ -9,6 +10,9 @@ const BRAND = "TRM-Connect";
 interface SplashScreenProps {
   /** True once the real background initialization (site list, transfers, home dir) has settled. */
   appReady: boolean;
+  /** What App.tsx's startup sequence is doing right now - a real step, not
+   *  a decorative placeholder (see the `loadingStep` state it tracks). */
+  loadingStep?: string;
   /** Called once the splash should be removed from the DOM (after the exit animation). */
   onExited: () => void;
 }
@@ -22,14 +26,20 @@ interface SplashScreenProps {
  * the only exception is `prefers-reduced-motion`/the in-app reduce-motion
  * setting, which is an accessibility accommodation, not a shortcut.
  */
-export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
+export function SplashScreen({ appReady, loadingStep, onExited }: SplashScreenProps) {
   const prefersReducedMotion = useReducedMotion();
   const reduceMotion = useSettingsStore((s) => s.reduceMotion) || prefersReducedMotion;
 
+  const updateChannel = useSettingsStore((s) => s.updateChannel);
   const [elapsedRatio, setElapsedRatio] = useState(0);
   const [exiting, setExiting] = useState(false);
+  const [version, setVersion] = useState<string | null>(null);
   const startRef = useRef(performance.now());
   const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    void getAppVersion().then(setVersion);
+  }, []);
 
   useEffect(() => {
     // Respecting reduced-motion means skipping the manufactured 5s brand
@@ -77,19 +87,19 @@ export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
       {!reduceMotion && (
         <>
           <motion.div
-            className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-accent-600/30"
+            className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-pill bg-accent-600/30"
             style={{ filter: "blur(110px)" }}
             animate={{ x: [0, 40, 0], y: [0, 30, 0], scale: [1, 1.12, 1] }}
             transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
           />
           <motion.div
-            className="pointer-events-none absolute -bottom-40 -right-32 h-[480px] w-[480px] rounded-full bg-sky-500/20"
+            className="pointer-events-none absolute -bottom-40 -right-32 h-[480px] w-[480px] rounded-pill bg-sky-500/20"
             style={{ filter: "blur(120px)" }}
             animate={{ x: [0, -30, 0], y: [0, -20, 0], scale: [1, 1.15, 1] }}
             transition={{ duration: 11, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
           />
           <motion.div
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-500/10"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-pill bg-accent-500/10"
             style={{ filter: "blur(90px)" }}
             animate={{ scale: [1, 1.2, 1], opacity: [0.5, 0.8, 0.5] }}
             transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
@@ -102,9 +112,9 @@ export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
           initial={reduceMotion ? false : { scale: 0.4, opacity: 0, rotate: -20 }}
           animate={{ scale: 1, opacity: 1, rotate: 0 }}
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-600 shadow-[0_0_40px_rgba(124,58,237,0.55)]"
+          className="flex h-16 w-16 items-center justify-center drop-shadow-[0_12px_28px_rgba(10,71,184,0.45)]"
         >
-          <Zap size={28} className="text-white" fill="currentColor" />
+          <Logo size={64} />
         </motion.div>
 
         <div className="flex text-3xl font-semibold tracking-tight text-zinc-100">
@@ -124,11 +134,21 @@ export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
         <motion.div
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
+          transition={{ duration: 0.3, delay: reduceMotion ? 0 : 0.55 }}
+          className="text-[12px] text-zinc-500"
+        >
+          {version ? `Version ${version}` : ""}
+          {updateChannel === "beta" && <span className="ml-1.5 text-accent-400">Beta</span>}
+        </motion.div>
+
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
           transition={{ duration: 0.4, delay: reduceMotion ? 0 : 0.7 }}
-          className="relative h-1 w-48 overflow-hidden rounded-full bg-surface-2"
+          className="relative h-1 w-48 overflow-hidden rounded-pill bg-surface-2"
         >
           <motion.div
-            className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-accent-500 to-accent-300"
+            className="absolute inset-y-0 left-0 rounded-pill bg-gradient-to-r from-accent-500 to-accent-300"
             style={{ width: `${elapsedRatio * 100}%` }}
           />
           {!reduceMotion && (
@@ -139,6 +159,8 @@ export function SplashScreen({ appReady, onExited }: SplashScreenProps) {
             />
           )}
         </motion.div>
+
+        {loadingStep && <div className="text-[11px] text-zinc-600">{loadingStep}</div>}
       </div>
     </motion.div>
   );

@@ -192,15 +192,29 @@ impl FileTransferClient for FtpClient {
         remote_path: &str,
         local_path: &Path,
         _mode: TransferMode,
+        resume_offset: u64,
         control: &mut TransferControl,
     ) -> Result<u64, ProtocolError> {
+        use tokio::io::AsyncSeekExt;
+
+        // REST primes the *next* data-connection command (RETR here) to
+        // start at that byte offset - it's a no-op request on its own.
+        if resume_offset > 0 {
+            self.ftp.resume_transfer(resume_offset as usize).await.map_err(ftp_err)?;
+        }
         let mut stream = self.ftp.retr_as_stream(remote_path).await.map_err(ftp_err)?;
         if let Some(parent) = local_path.parent() {
             tokio::fs::create_dir_all(parent).await.ok();
         }
-        let mut local = LocalFile::create(local_path).await?;
+        let mut local = if resume_offset > 0 {
+            let mut f = tokio::fs::OpenOptions::new().write(true).open(local_path).await?;
+            f.seek(std::io::SeekFrom::Start(resume_offset)).await?;
+            f
+        } else {
+            LocalFile::create(local_path).await?
+        };
         let mut buf = vec![0u8; CHUNK_SIZE];
-        let mut total: u64 = 0;
+        let mut total: u64 = resume_offset;
         loop {
             control.wait_if_paused().await?;
             let n = stream.read(&mut buf).await?;
@@ -222,12 +236,22 @@ impl FileTransferClient for FtpClient {
         local_path: &Path,
         remote_path: &str,
         _mode: TransferMode,
+        resume_offset: u64,
         control: &mut TransferControl,
     ) -> Result<u64, ProtocolError> {
+        use tokio::io::AsyncSeekExt;
+
         let mut local = LocalFile::open(local_path).await?;
+        if resume_offset > 0 {
+            local.seek(std::io::SeekFrom::Start(resume_offset)).await?;
+            // Primes the next STOR to start writing at that server-side
+            // offset - support for this varies by server; if it's ignored
+            // the upload re-verifies via checksum like any other transfer.
+            self.ftp.resume_transfer(resume_offset as usize).await.map_err(ftp_err)?;
+        }
         let mut stream = self.ftp.put_with_stream(remote_path).await.map_err(ftp_err)?;
         let mut buf = vec![0u8; CHUNK_SIZE];
-        let mut total: u64 = 0;
+        let mut total: u64 = resume_offset;
         loop {
             control.wait_if_paused().await?;
             let n = local.read(&mut buf).await?;

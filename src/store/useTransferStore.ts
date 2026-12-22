@@ -4,6 +4,7 @@ import { api, isTauri } from "../lib/api";
 import { useTransferHistoryStore } from "./useTransferHistoryStore";
 import { useToastStore } from "./useToastStore";
 import { friendlyMessage } from "../lib/friendlyError";
+import { publishTransferCompleted } from "../lib/transferRefreshBus";
 import type { TransferStatusEvent, TransferProgressEvent, TransferChecksumEvent, TransferTask } from "../lib/types";
 
 export interface TransferProgressExtra {
@@ -45,6 +46,7 @@ interface TransferState {
   pause: (taskId: string) => Promise<void>;
   resume: (taskId: string) => Promise<void>;
   cancel: (taskId: string) => Promise<void>;
+  retry: (taskId: string) => Promise<void>;
   pauseAll: () => Promise<void>;
   resumeAll: () => Promise<void>;
   cancelAll: () => Promise<void>;
@@ -154,6 +156,7 @@ export const useTransferStore = create<TransferState>((set, get) => ({
         ) {
           recordHistory(updated, state.siteNames[p.taskId] ?? null);
           notifyTransferToast(updated);
+          if (p.status === "completed") publishTransferCompleted(updated);
         }
         return {
           tasks: { ...state.tasks, [p.taskId]: updated },
@@ -246,6 +249,7 @@ export const useTransferStore = create<TransferState>((set, get) => ({
     set((state) => ({ queueOrder: state.queueOrder.filter((id) => id !== taskId) }));
     return api.cancelTransfer(taskId);
   },
+  retry: (taskId) => api.retryTransfer(taskId),
   pauseAll: async () => {
     await api.pauseAllTransfers();
   },

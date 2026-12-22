@@ -2,8 +2,40 @@ mod commands;
 mod state;
 
 use state::AppState;
-use tauri::{Emitter, Manager};
+use tauri::{
+    menu::{MenuBuilder, MenuItemBuilder},
+    tray::TrayIconBuilder,
+    Emitter, Manager,
+};
 use trm_core::transfer::EngineEvent;
+
+/// `decorations: false` (custom titlebar) drops the native frame entirely on
+/// Windows, including the rounded corners + drop shadow Windows 11 normally
+/// gives every top-level window. DWM lets an app opt back into just the
+/// corner rounding via `DWMWA_WINDOW_CORNER_PREFERENCE` - purely cosmetic
+/// and safe to no-op if the call fails (older Windows, remote desktop, a
+/// quirky driver), so no error is ever surfaced for it. Windows 10 has no
+/// such attribute and silently ignores it, which matches the spec: it stays
+/// square there.
+#[cfg(target_os = "windows")]
+fn apply_rounded_corners(window: &tauri::WebviewWindow) {
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+
+    if let Ok(hwnd) = window.hwnd() {
+        let preference = DWMWCP_ROUND;
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &preference as *const _ as *const std::ffi::c_void,
+                std::mem::size_of_val(&preference) as u32,
+            );
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn apply_rounded_corners(_window: &tauri::WebviewWindow) {}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -11,14 +43,28 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_os::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .setup(|app| {
-            if cfg!(debug_assertions) {
-                app.handle().plugin(
-                    tauri_plugin_log::Builder::default()
-                        .level(log::LevelFilter::Info)
-                        .build(),
-                )?;
+            if let Some(window) = app.get_webview_window("main") {
+                apply_rounded_corners(&window);
             }
+
+            // Always on, not just in debug builds - a user hitting a real
+            // bug in a release build is exactly who "Report a problem" (see
+            // commands::diagnostics) needs a log file from. Rotates once a
+            // file passes 5 MB, keeping the 5 most recent.
+            app.handle().plugin(
+                tauri_plugin_log::Builder::default()
+                    .level(log::LevelFilter::Info)
+                    .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(5))
+                    .max_file_size(5 * 1024 * 1024)
+                    .build(),
+            )?;
 
             // `AppState::new` builds the `TransferEngine`, which spawns its
             // background dispatcher via `tokio::spawn` and therefore needs
@@ -77,18 +123,107 @@ pub fn run() {
             });
 
             app.manage(state);
+            app.manage(commands::beta_update::BetaUpdateState::new());
+            app.manage(commands::tray::TrayState::new());
+
+            // The tray icon reuses the app's own window icon (set in
+            // tauri.conf.json's `bundle.icon`) rather than a second asset -
+            // one less thing to keep in sync, and Windows scales it down
+            // for the notification area fine on its own.
+            let open_item = MenuItemBuilder::with_id("open", "Open TRM-Connect").build(app)?;
+            let check_updates_item = MenuItemBuilder::with_id("check-updates", "Check for updates").build(app)?;
+            let pause_all_item = MenuItemBuilder::with_id("pause-all", "Pause all transfers").build(app)?;
+            let resume_all_item = MenuItemBuilder::with_id("resume-all", "Resume all transfers").build(app)?;
+            let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
+            let tray_menu = MenuBuilder::new(app)
+                .item(&open_item)
+                .separator()
+                .item(&check_updates_item)
+                .item(&pause_all_item)
+                .item(&resume_all_item)
+                .separator()
+                .item(&quit_item)
+                .build()?;
+
+            TrayIconBuilder::with_id("main")
+                .icon(app.default_window_icon().cloned().ok_or("no default window icon")?)
+                .tooltip("TRM-Connect")
+                .menu(&tray_menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "open" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                    }
+                    "check-updates" => {
+                        let _ = app.emit("tray://check-updates", ());
+                    }
+                    "pause-all" => {
+                        let _ = app.emit("tray://pause-all-transfers", ());
+                    }
+                    "resume-all" => {
+                        let _ = app.emit("tray://resume-all-transfers", ());
+                    }
+                    "quit" => {
+                        app.state::<commands::tray::TrayState>().request_quit();
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.close();
+                        } else {
+                            app.exit(0);
+                        }
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let tauri::tray::TrayIconEvent::Click {
+                        button: tauri::tray::MouseButton::Left,
+                        button_state: tauri::tray::MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(window) = app.get_webview_window("main") {
+                            let visible = window.is_visible().unwrap_or(false);
+                            if visible {
+                                let _ = window.hide();
+                            } else {
+                                let _ = window.show();
+                                let _ = window.unminimize();
+                                let _ = window.set_focus();
+                            }
+                        }
+                    }
+                })
+                .build(app)?;
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::sites::list_sites,
             commands::sites::save_site,
             commands::sites::delete_site,
+            commands::sites::take_healed_sites,
             commands::connection::connect_saved_site,
             commands::connection::quick_connect,
             commands::connection::disconnect,
             commands::connection::ping_site,
             commands::portable::is_portable_mode,
             commands::portable::set_portable_mode,
+            commands::diagnostics::export_diagnostics,
+            commands::diagnostics::get_diagnostics_info,
+            commands::diagnostics::is_per_machine_install,
+            commands::tray::take_quit_requested,
+            commands::tray::set_tray_tooltip,
+            commands::ssh_keys::list_ssh_keys,
+            commands::ssh_keys::generate_ssh_key,
+            commands::ssh_keys::import_ssh_key,
+            commands::ssh_keys::rename_ssh_key,
+            commands::ssh_keys::delete_ssh_key,
+            commands::quick_access::known_folders,
+            commands::quick_access::list_drives,
             commands::sync::diff_directories,
             commands::cloud_sync::cloud_sync_push,
             commands::cloud_sync::cloud_sync_pull,
@@ -100,8 +235,20 @@ pub fn run() {
             commands::browse::remote_remove_empty_dir,
             commands::browse::remote_rename,
             commands::browse::remote_chmod,
+            commands::browse::remote_chmod_recursive,
             commands::browse::remote_stat,
             commands::browse::quick_look_remote,
+            commands::browse::open_remote_in_external_editor,
+            commands::terminal::open_terminal,
+            commands::terminal::write_terminal,
+            commands::terminal::resize_terminal,
+            commands::terminal::close_terminal,
+            commands::site_import::import_sites_from_file,
+            commands::config_export::export_config,
+            commands::config_export::import_config,
+            commands::beta_update::check_beta_update,
+            commands::beta_update::download_beta_update,
+            commands::beta_update::install_beta_update,
             commands::browse::read_text_preview,
             commands::browse::write_text_file,
             commands::browse::quick_look_save_remote,
@@ -119,12 +266,14 @@ pub fn run() {
             commands::transfer::pause_transfer,
             commands::transfer::resume_transfer,
             commands::transfer::cancel_transfer,
+            commands::transfer::retry_transfer,
             commands::transfer::pause_all_transfers,
             commands::transfer::resume_all_transfers,
             commands::transfer::cancel_all_transfers,
             commands::transfer::reorder_transfer,
             commands::transfer::prioritize_transfer,
             commands::transfer::set_global_bandwidth_limit,
+            commands::transfer::set_max_concurrent_transfers,
             commands::transfer::set_transfer_bandwidth_limit,
         ])
         .run(tauri::generate_context!())

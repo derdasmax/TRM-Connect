@@ -2,8 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { joinPath, parentPath } from "../lib/format";
 import { useSettingsStore } from "../store/useSettingsStore";
+import { subscribeTransferCompletion } from "../lib/transferRefreshBus";
 import type { UndoAction } from "../store/useUndoStore";
 import type { DirEntry } from "../lib/types";
+
+/** How long a burst of same-destination transfer completions (e.g. 500 small
+ *  uploads finishing within milliseconds of each other) is coalesced into a
+ *  single reload, instead of reloading the pane once per file. */
+const TRANSFER_REFRESH_DEBOUNCE_MS = 400;
+/** How long a just-arrived file stays flagged in `recentlyAddedPaths` so the
+ *  pane can briefly highlight it. */
+const RECENTLY_ADDED_HIGHLIGHT_MS = 2000;
+
+/** Normalizes away a trailing separator so e.g. "/var/www" and "/var/www/"
+ *  compare equal - both are valid spellings of the same pane path. */
+function normalizePath(path: string, sep: "/" | "\\"): string {
+  return path.length > 1 && path.endsWith(sep) ? path.slice(0, -1) : path;
+}
 
 /** Where a remote delete goes instead of being removed outright - see
  *  `useRemoteTrash` in Settings -> ... and `removeSelected` below. Kept
@@ -24,6 +39,9 @@ export interface PaneController {
   loading: boolean;
   error: string | null;
   selection: Set<string>;
+  /** Paths a finished transfer just deposited in this pane, briefly, for a
+   *  "just arrived" highlight - see `transferRefreshBus`. */
+  recentlyAddedPaths: Set<string>;
   sortKey: SortKey;
   sortDir: 1 | -1;
   filter: string;
@@ -105,21 +123,34 @@ export function usePane(
   const [sortDir, setSortDir] = useState<1 | -1>(1);
   const [filter, setFilter] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
+  const [recentlyAddedPaths, setRecentlyAddedPaths] = useState<Set<string>>(new Set());
 
   const canBrowse = kind === "local" || connectionId != null;
+
+  // A reload triggered only by `reloadToken` (manual "reload" click, a
+  // finished transfer, mkdir/rename/delete) keeps whatever's still selected;
+  // only an actual navigation to a different path should drop the selection.
+  const lastListedPath = useRef<string | null>(null);
 
   useEffect(() => {
     if (!canBrowse) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
+    const isNavigation = lastListedPath.current !== path;
     const task =
       kind === "local" ? api.listLocalDir(path) : api.listRemoteDir(connectionId as string, path);
     task
       .then((list) => {
         if (!cancelled) {
           setEntries(list);
-          setSelection(new Set());
+          lastListedPath.current = path;
+          if (isNavigation) {
+            setSelection(new Set());
+          } else {
+            const stillPresent = new Set(list.map((e) => e.path));
+            setSelection((prev) => new Set([...prev].filter((p) => stillPresent.has(p))));
+          }
           if (kind === "remote" && connectionId) void autoEmptyTrashIfPresent(connectionId, list);
         }
       })
@@ -130,6 +161,36 @@ export function usePane(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, connectionId, path, reloadToken, canBrowse]);
+
+  const refresh = useCallback(() => setReloadToken((t) => t + 1), []);
+
+  // Reload automatically once a transfer finishes into this exact pane -
+  // its destination folder, and (for a remote pane) its destination
+  // connection - instead of leaving the new file invisible until the user
+  // manually clicks "reload". Debounced so a batch of many small transfers
+  // landing within milliseconds of each other coalesces into one reload.
+  const pendingHighlightRef = useRef<Set<string>>(new Set());
+  const debounceTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!canBrowse) return;
+    return subscribeTransferCompletion((event) => {
+      if (event.kind !== kind) return;
+      if (kind === "remote" && event.connectionId !== connectionId) return;
+      if (normalizePath(event.folder, sepFor(event.folder)) !== normalizePath(path, sepFor(path))) return;
+
+      pendingHighlightRef.current.add(joinPath(path, event.name, sepFor(path)));
+      if (debounceTimerRef.current != null) window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = window.setTimeout(() => {
+        debounceTimerRef.current = null;
+        const justArrived = pendingHighlightRef.current;
+        pendingHighlightRef.current = new Set();
+        refresh();
+        setRecentlyAddedPaths(justArrived);
+        window.setTimeout(() => setRecentlyAddedPaths(new Set()), RECENTLY_ADDED_HIGHLIGHT_MS);
+      }, TRANSFER_REFRESH_DEBOUNCE_MS);
+    });
+  }, [canBrowse, kind, connectionId, path, refresh]);
 
   useEffect(() => {
     setPathState(initialPath);
@@ -190,8 +251,6 @@ export function usePane(
     });
     return dirsFirst;
   }, [entries, filter, sortKey, sortDir]);
-
-  const refresh = useCallback(() => setReloadToken((t) => t + 1), []);
 
   const navigate = useCallback((p: string) => setPathState(p), []);
 
@@ -317,6 +376,7 @@ export function usePane(
     loading,
     error,
     selection,
+    recentlyAddedPaths,
     sortKey,
     sortDir,
     filter,

@@ -353,6 +353,7 @@ export function FileList({
           const entry = pane.entries[row.index];
           const { Icon, colorClass } = iconForEntry(entry);
           const selected = pane.selection.has(entry.path);
+          const justArrived = pane.recentlyAddedPaths.has(entry.path);
           return (
             <div
               key={entry.path}
@@ -368,8 +369,9 @@ export function FileList({
               role="option"
               aria-selected={selected}
               className={cn(
-                "group flex select-none items-center gap-2 rounded-control px-2 text-[13px] text-zinc-300",
+                "group flex select-none items-center gap-2 rounded-control px-2 text-[13px] text-zinc-300 transition-colors duration-500",
                 selected ? "bg-accent-600/25 text-zinc-100" : "hover:bg-surface-2",
+                justArrived && !selected && "bg-emerald-500/15",
               )}
               onMouseDown={(e) => beginItemDrag(e, entry)}
               onClick={(e) => {

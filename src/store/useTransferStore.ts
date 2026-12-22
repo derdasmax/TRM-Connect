@@ -4,6 +4,7 @@ import { api, isTauri } from "../lib/api";
 import { useTransferHistoryStore } from "./useTransferHistoryStore";
 import { useToastStore } from "./useToastStore";
 import { friendlyMessage } from "../lib/friendlyError";
+import { publishTransferCompleted } from "../lib/transferRefreshBus";
 import type { TransferStatusEvent, TransferProgressEvent, TransferChecksumEvent, TransferTask } from "../lib/types";
 
 export interface TransferProgressExtra {
@@ -155,6 +156,7 @@ export const useTransferStore = create<TransferState>((set, get) => ({
         ) {
           recordHistory(updated, state.siteNames[p.taskId] ?? null);
           notifyTransferToast(updated);
+          if (p.status === "completed") publishTransferCompleted(updated);
         }
         return {
           tasks: { ...state.tasks, [p.taskId]: updated },

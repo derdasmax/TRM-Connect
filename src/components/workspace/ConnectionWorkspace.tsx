@@ -816,7 +816,12 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
           variant="warning"
           icon={<Loader2 size={15} className="animate-spin" />}
           actions={
-            <Button variant="ghost" onClick={cancelReconnect} className="!py-0.5 text-amber-200 hover:bg-amber-500/20">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={cancelReconnect}
+              className="bg-amber-500/20 text-amber-200 hover:bg-amber-500/30"
+            >
               Cancel
             </Button>
           }
@@ -836,7 +841,12 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
           icon={<RotateCcw size={15} />}
           onDismiss={() => setSessionRestoreDismissed(true)}
           actions={
-            <Button variant="ghost" onClick={() => void restoreLastSession()} className="!py-0.5 text-accent-200 hover:bg-accent-500/20">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void restoreLastSession()}
+              className="bg-accent-500/20 text-accent-200 hover:bg-accent-500/30"
+            >
               <Plug size={13} /> Reconnect
             </Button>
           }
@@ -852,7 +862,12 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
           onDismiss={() => setHostKeyNotice(null)}
           actions={
             hostKeyNotice.canPin ? (
-              <Button variant="ghost" onClick={trustHostKey} className="!py-0.5 text-amber-200 hover:bg-amber-500/20">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={trustHostKey}
+                className="bg-amber-500/20 text-amber-200 hover:bg-amber-500/30"
+              >
                 <ShieldCheck size={13} /> Trust &amp; remember
               </Button>
             ) : undefined

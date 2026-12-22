@@ -4,6 +4,7 @@ import {
   Activity,
   ChevronLeft,
   ChevronRight,
+  ArrowDownUp,
   Compass,
   Download,
   KeyRound,
@@ -157,7 +158,7 @@ export function Sidebar() {
       { id: "sites", icon: Server, onClick: () => actions?.openSiteManager() },
       {
         id: "transfers",
-        icon: Download,
+        icon: ArrowDownUp,
         onClick: () => useSettingsStore.getState().setTransferQueueCollapsed(false),
         badge: hasFailedTransfer ? "danger" : null,
       },

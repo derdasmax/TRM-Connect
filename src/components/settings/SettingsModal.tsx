@@ -24,6 +24,8 @@ import {
   Scale,
   ShieldCheck,
   Sparkles,
+  Sun,
+  Moon,
   TerminalSquare,
   Trash2,
   X as XIcon,
@@ -64,6 +66,7 @@ const ACCENT_SWATCHES: { id: AccentColor; label: string; hex: string }[] = [
 ];
 
 const THEME_OPTIONS: ThemeMode[] = ["light", "dark", "system"];
+const THEME_MODE_ICONS: Record<ThemeMode, typeof Monitor> = { light: Sun, dark: Moon, system: Monitor };
 
 type SectionId = import("../../store/useUiStore").SettingsSection;
 
@@ -255,20 +258,23 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
               <FieldRow label={t("settings.appearance.theme")}>
                 <div className="flex gap-1.5">
-                  {THEME_OPTIONS.map((mode) => (
-                    <button
-                      key={mode}
-                      onClick={() => setTheme(mode)}
-                      className={cn(
-                        "flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-[12px] transition-colors duration-150 ease-out",
-                        theme === mode
-                          ? "border-accent-600 bg-accent-600/15 text-accent-300"
-                          : "border-surface-border bg-surface-2 text-zinc-300 hover:bg-surface-3",
-                      )}
-                    >
-                      <Monitor size={13} /> {t(`settings.themeMode.${mode}`)}
-                    </button>
-                  ))}
+                  {THEME_OPTIONS.map((mode) => {
+                    const ModeIcon = THEME_MODE_ICONS[mode];
+                    return (
+                      <button
+                        key={mode}
+                        onClick={() => setTheme(mode)}
+                        className={cn(
+                          "flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-[12px] transition-colors duration-150 ease-out",
+                          theme === mode
+                            ? "border-accent-600 bg-accent-600/15 text-accent-300"
+                            : "border-surface-border bg-surface-2 text-zinc-300 hover:bg-surface-3",
+                        )}
+                      >
+                        <ModeIcon size={13} /> {t(`settings.themeMode.${mode}`)}
+                      </button>
+                    );
+                  })}
                 </div>
               </FieldRow>
 

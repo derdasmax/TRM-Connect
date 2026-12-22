@@ -110,12 +110,10 @@ export function SiteManagerModal({ open, onClose, onConnect }: SiteManagerModalP
     <Modal open={open} onClose={onClose} title="Site Manager" width={580}>
       <div className="flex h-[380px] gap-3">
         <div className="flex w-60 flex-col gap-0.5 overflow-y-auto rounded-card bg-surface-2/40 p-1.5">
-          {sites.length === 0 && (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-6 text-center">
-              <Logo size={40} />
-              <p className="text-[13px] text-zinc-500">No saved servers yet</p>
-            </div>
-          )}
+          {/* No separate empty state here when there are no sites - the right
+           *  pane already shows one full empty state (logo, message, "Add
+           *  server"), and showing a second one in this list column just
+           *  duplicated it. */}
           {grouped.map(([folder, items]) => (
             <div key={folder}>
               {folder && (

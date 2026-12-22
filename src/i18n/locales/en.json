@@ -208,5 +208,16 @@
       "videos": "Videos",
       "this_pc": "This PC"
     }
+  },
+  "deleteConfirm": {
+    "title": "Delete files?",
+    "bodyTrash_one": "Move {{count}} item to the server-side trash? It'll be deleted for good after {{days}} days - undo now with Ctrl+Z.",
+    "bodyTrash_other": "Move {{count}} items to the server-side trash? They'll be deleted for good after {{days}} days - undo now with Ctrl+Z.",
+    "bodyPermanent_one": "Delete {{count}} item? This cannot be undone.",
+    "bodyPermanent_other": "Delete {{count}} items? This cannot be undone.",
+    "andMore_one": "… and {{count}} more",
+    "andMore_other": "… and {{count}} more",
+    "dontAskAgain": "Don't ask me again",
+    "moveToTrash": "Move to trash"
   }
 }

@@ -360,6 +360,7 @@ export function Pane({
 
       <DeleteConfirmDialog
         entries={deleteConfirmTargets}
+        willMoveToTrash={pane.kind === "remote" && !inTrash && useSettingsStore.getState().useRemoteTrash}
         onCancel={() => setDeleteConfirmTargets(null)}
         onConfirm={() => void performDelete()}
       />

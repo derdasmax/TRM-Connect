@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 
 interface ModalProps {
   open: boolean;
@@ -8,12 +8,17 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   width?: number;
+  /** Focuses this element instead of the first focusable one (the X button)
+   *  once the dialog opens - for a dialog whose default action shouldn't be
+   *  the one a stray Enter press would trigger, e.g. "Cancel" on a delete
+   *  confirmation. */
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ open, onClose, title, children, width = 480 }: ModalProps) {
+export function Modal({ open, onClose, title, children, width = 480, initialFocusRef }: ModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -50,8 +55,9 @@ export function Modal({ open, onClose, title, children, width = 480 }: ModalProp
   // never has to Tab in from wherever focus happened to be on the page.
   useEffect(() => {
     if (!open || !dialogRef.current) return;
-    const focusable = dialogRef.current.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-    requestAnimationFrame(() => focusable?.focus());
+    const target = initialFocusRef?.current ?? dialogRef.current.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    requestAnimationFrame(() => target?.focus());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   return (

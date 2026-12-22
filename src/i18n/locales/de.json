@@ -208,5 +208,16 @@
       "videos": "Videos",
       "this_pc": "Dieser PC"
     }
+  },
+  "deleteConfirm": {
+    "title": "Dateien löschen?",
+    "bodyTrash_one": "{{count}} Element in den serverseitigen Papierkorb verschieben? Es wird nach {{days}} Tagen endgültig gelöscht - jetzt rückgängig machen mit Strg+Z.",
+    "bodyTrash_other": "{{count}} Elemente in den serverseitigen Papierkorb verschieben? Sie werden nach {{days}} Tagen endgültig gelöscht - jetzt rückgängig machen mit Strg+Z.",
+    "bodyPermanent_one": "{{count}} Element löschen? Dies kann nicht rückgängig gemacht werden.",
+    "bodyPermanent_other": "{{count}} Elemente löschen? Dies kann nicht rückgängig gemacht werden.",
+    "andMore_one": "… und {{count}} weiteres",
+    "andMore_other": "… und {{count}} weitere",
+    "dontAskAgain": "Nicht erneut fragen",
+    "moveToTrash": "In den Papierkorb verschieben"
   }
 }

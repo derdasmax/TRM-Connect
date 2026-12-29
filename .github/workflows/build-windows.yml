@@ -208,6 +208,8 @@ jobs:
 
       - name: Upload update-v2.json + exe to the release
         uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: v${{ steps.channel.outputs.version }}
           files: |
@@ -259,6 +261,8 @@ jobs:
       - name: Upload update-v2-beta.json + exe to the latest-beta release
         if: steps.channel.outputs.is_beta == 'true'
         uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: latest-beta
           files: |

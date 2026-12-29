@@ -10,6 +10,51 @@ There is no v0.1 in this project's history - v0.2.0 is the first version
 that was ever actually released, and its entry below covers everything
 built before that point.
 
+## [1.2.0] - 2026-12-29
+
+### Added
+- New logo: a dark rounded tile with a white "T" and a blue "R" accent,
+  replacing the previous mark everywhere (window icon, titlebar,
+  splash screen, About, installer).
+- New startup animation: the logo tile draws itself stroke-by-stroke,
+  then sharpens into the titlebar's logo as the window reveals - no
+  more static splash image.
+- A completely new update system with no installer step
+  ("the seamless switch", `src-tauri/src/updater_v2`): a verified,
+  signed update now swaps itself into place next to the running exe
+  and hands the window straight to the new process over a local
+  named pipe (window position/size, active tab, open local/remote
+  paths) - no installer window, no full relaunch. A write-ahead
+  journal repairs an interrupted swap on the next startup; a
+  crash-loop guardian ("Zeitmaschine") locks a version that crashes
+  twice in a row and automatically rolls back to the last
+  confirmed-good one. Settings → Updates gained a "Zeitmaschine"
+  section to switch back to either of the last two good versions by
+  hand, and a one-click option to move a pre-1.2.0 "for all users"
+  install out of Program Files (no more admin prompt on every
+  update). A pre-1.2.0 install still gets this version through the
+  old installer-based updater one last time, as before.
+
+### Scope notes
+- Delta/patch updates were not built this pass - every update
+  downloads the full executable. The manifest format already has a
+  place for them (`PackageKind::Delta`) so this can be added later
+  without another format change.
+- On handover, only the active tab's site/folder and the window's
+  position/size/maximized state carry over (seeded into the
+  existing "Reconnect to...?" banner, not auto-reconnected - a
+  deliberate choice to keep the user in control of resuming a
+  session). Other open tabs, scroll position, and file selection do
+  not yet carry over.
+- **The self-swap/handover/crash-guardian mechanism has not been
+  tested on a real Windows machine.** It was built and unit-tested
+  in a Linux sandbox with no Windows host available; its Windows-only
+  code paths compile and its pure logic is covered by unit tests, but
+  the actual file swap while running, the named-pipe handover, and
+  the guardian's rollback have never run end-to-end. Test a real
+  update on a real Windows machine before relying on this for
+  anyone else's install.
+
 ## [1.1.1] - 2026-12-22
 
 ### Fixed
@@ -270,6 +315,55 @@ Jede Version oben ist zuerst auf Englisch und dann auf Deutsch angegeben.
 In der Geschichte dieses Projekts gibt es keine v0.1 - v0.2.0 ist die
 erste tatsächlich veröffentlichte Version; ihr Eintrag oben umfasst
 alles, was bis zu diesem Zeitpunkt gebaut wurde.
+
+## [1.2.0] - 2026-12-29
+
+### Hinzugefügt
+- Neues Logo: eine dunkle, abgerundete Kachel mit einem weißen "T" und
+  einem blauen "R"-Akzent, das überall das alte Logo ersetzt
+  (Fenstersymbol, Titelleiste, Startbildschirm, Über, Installer).
+- Neue Startanimation: Die Logo-Kachel zeichnet sich Strich für Strich
+  selbst und schärft sich dann zum Logo der Titelleiste, während sich
+  das Fenster zeigt - kein statisches Startbild mehr.
+- Ein komplett neues Update-System ohne Installer-Schritt
+  ("der nahtlose Wechsel", `src-tauri/src/updater_v2`): Ein geprüftes,
+  signiertes Update tauscht sich jetzt selbst neben der laufenden
+  .exe aus und übergibt das Fenster direkt an den neuen Prozess über
+  eine lokale Named Pipe (Fensterposition/-größe, aktiver Tab, offene
+  lokale/entfernte Pfade) - kein Installer-Fenster, kein vollständiger
+  Neustart. Ein Write-Ahead-Journal repariert einen unterbrochenen
+  Tausch beim nächsten Start; ein Absturzschleifen-Wächter
+  ("Zeitmaschine") sperrt eine Version, die zweimal hintereinander
+  abstürzt, und setzt automatisch auf die letzte bestätigt gute
+  Version zurück. Einstellungen → Updates hat einen neuen
+  "Zeitmaschine"-Abschnitt, um von Hand zu einer der letzten zwei
+  guten Versionen zurückzuwechseln, sowie eine Ein-Klick-Option, eine
+  "für alle Benutzer" installierte Vor-1.2.0-Version aus Program
+  Files zu verschieben (keine Admin-Abfrage mehr bei jedem Update).
+  Eine Vor-1.2.0-Installation erhält dieses Update noch ein letztes
+  Mal über den alten, installerbasierten Updater wie bisher.
+
+### Hinweise zum Umfang
+- Delta-/Patch-Updates wurden in diesem Durchgang nicht gebaut - jedes
+  Update lädt die vollständige ausführbare Datei herunter. Das
+  Manifestformat hat bereits einen Platz dafür (`PackageKind::Delta`),
+  sodass das später ohne erneute Formatänderung ergänzt werden kann.
+- Beim Wechsel werden nur der aktive Tab (Server/Ordner) sowie
+  Position/Größe/Maximiert-Status des Fensters übernommen (eingetragen
+  in die bestehende "Verbindung wiederherstellen zu ...?"-Leiste,
+  nicht automatisch wiederverbunden - eine bewusste Entscheidung, die
+  Kontrolle über das Fortsetzen einer Sitzung beim Benutzer zu
+  belassen). Andere offene Tabs, Scroll-Position und Dateiauswahl
+  werden noch nicht übernommen.
+- **Der Selbsttausch-/Übergabe-/Absturzschleifen-Mechanismus wurde
+  nicht auf einem echten Windows-Rechner getestet.** Er wurde in
+  einer Linux-Sandbox ohne verfügbaren Windows-Host gebaut und mit
+  Unit-Tests versehen; die Windows-spezifischen Codepfade kompilieren
+  und die reine Logik ist durch Unit-Tests abgedeckt, aber der
+  tatsächliche Dateitausch während des Laufs, die Named-Pipe-Übergabe
+  und das Rollback des Wächters liefen nie vollständig durch. Ein
+  echtes Update auf einem echten Windows-Rechner testen, bevor man
+  sich für die Installation anderer darauf verlässt.
 
 ## [1.1.1] - 2026-12-22
 

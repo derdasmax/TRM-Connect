@@ -184,15 +184,30 @@ first run. To sign it later:
 
 ## Releasing & Updates
 
-The app checks `https://github.com/derdasmax/TRM-Connect/releases/latest/download/latest.json`
-for updates (Stable channel) via `tauri-plugin-updater`, or a floating
-`latest-beta` release's `latest-beta.json` on the Beta channel
-(Settings → Updates), and installs in place through `tauri-plugin-process`'s
-`relaunch()` — no reinstall needed. Every build is signed with an Ed25519
-keypair (`tauri signer generate`); the public half is already in
-`tauri.conf.json` (`plugins.updater.pubkey`), and the private half must
-exist only as the GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` and
-`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — never commit it to the repository.
+Every 1.2.0+ install updates through the **seamless switch**
+(`src-tauri/src/updater_v2`): it checks
+`https://github.com/derdasmax/TRM-Connect/releases/latest/download/update-v2.json`
+(Stable) or the floating `latest-beta` release's `update-v2-beta.json`
+(Beta), downloads the signed, hashed raw exe straight from that manifest's
+`packages[0]`, and renames it into place next to the running process — no
+installer window, no `relaunch()`. A pre-1.2.0 install still has only the
+old `tauri-plugin-updater` path, so it reads the older
+`latest.json`/`latest-beta.json` feed one last time to catch up to 1.2.0;
+both feeds are published on every release for exactly this reason (see
+`updater_v2/mod.rs`'s own doc comment). Every build (both feeds) is signed
+with the same Ed25519 keypair (`tauri signer generate`); the public half is
+already in `tauri.conf.json` (`plugins.updater.pubkey`), and the private
+half must exist only as the GitHub Actions secrets
+`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` —
+never commit it to the repository.
+
+The seamless switch has not been tested on a real Windows machine — this
+project's CI and dev sandbox both run on Windows runners/Linux
+respectively without a human driving the UI, so the actual rename-while-
+running swap, the named-pipe handover to the new process, and the
+crash-loop guardian's rollback have only ever run under `cargo test`'s
+pure-logic unit tests, never end-to-end. Test a real update on a real
+Windows machine before relying on this for anyone else's install.
 
 To ship a release:
 
@@ -212,10 +227,12 @@ To ship a release:
    then created from the version in `tauri.conf.json`.
 4. `.github/workflows/build-windows.yml`'s `release` job builds, signs,
    and publishes a **non-draft** GitHub Release with the NSIS/MSI
-   installers, `latest.json`, and this version's CHANGELOG section
-   attached — a draft release never shows up as "latest", so the updater
-   would never find it. A Beta version is additionally published, marked
-   `prerelease`, to the floating `latest-beta` release.
+   installers, `latest.json`, this version's CHANGELOG section, and the
+   seamless switch's own `update-v2.json` (+ `.sig`) with the raw signed
+   exe attached — a draft release never shows up as "latest", so the
+   updater would never find it. A Beta version is additionally published,
+   marked `prerelease`, to the floating `latest-beta` release, along with
+   its own `update-v2-beta.json`.
 5. Already-installed copies pick it up next time they check (on startup if
    "Check for updates automatically" is on in Settings, or via Settings →
    Updates → "Check for updates" / the Command Palette).

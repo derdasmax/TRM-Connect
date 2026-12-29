@@ -151,6 +151,7 @@ jobs:
         shell: bash
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if [[ "$VERSION" == *-* ]]; then
             echo "is_beta=true" >> "$GITHUB_OUTPUT"
           else
@@ -185,6 +186,35 @@ jobs:
           updaterJsonPreferNsis: true
           args: --verbose
 
+      # update-v2.json (src-tauri/src/updater_v2): the seamless-switch
+      # updater's own manifest, published and signed separately from
+      # tauri-plugin-updater's latest.json above - see updater_v2/mod.rs
+      # for why both are published. The raw app exe (not an installer -
+      # this is what the self-swap mechanism renames into place) becomes
+      # its own release asset so update-v2.json can point at it.
+      - name: Build and sign update-v2.json
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          cp src-tauri/target/release/app.exe TRM-Connect-v2-full.exe
+          node scripts/build-update-v2-manifest.mjs \
+            --channel stable \
+            --url "https://github.com/derdasmax/TRM-Connect/releases/download/v${{ steps.channel.outputs.version }}/TRM-Connect-v2-full.exe" \
+            --file TRM-Connect-v2-full.exe \
+            --out update-v2.json
+          npx tauri signer sign -k "$TAURI_SIGNING_PRIVATE_KEY" -p "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" update-v2.json
+
+      - name: Upload update-v2.json + exe to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.channel.outputs.version }}
+          files: |
+            update-v2.json
+            update-v2.json.sig
+            TRM-Connect-v2-full.exe
+
       # The Beta channel (commands/beta_update.rs) needs one URL that's
       # always the newest pre-release's manifest - GitHub has no built-in
       # "latest, prereleases included" link, so this floating `latest-beta`
@@ -206,3 +236,32 @@ jobs:
           updaterJsonPreferNsis: true
           includeUpdaterJson: true
           args: --verbose
+
+      # Same update-v2.json publishing as stable above, but as
+      # update-v2-beta.json on the floating latest-beta release - that
+      # exact filename is what BETA_MANIFEST_URL in
+      # src-tauri/src/commands/update_v2.rs fetches.
+      - name: Build and sign update-v2-beta.json
+        if: steps.channel.outputs.is_beta == 'true'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          cp src-tauri/target/release/app.exe TRM-Connect-v2-full-beta.exe
+          node scripts/build-update-v2-manifest.mjs \
+            --channel beta \
+            --url "https://github.com/derdasmax/TRM-Connect/releases/download/latest-beta/TRM-Connect-v2-full-beta.exe" \
+            --file TRM-Connect-v2-full-beta.exe \
+            --out update-v2-beta.json
+          npx tauri signer sign -k "$TAURI_SIGNING_PRIVATE_KEY" -p "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" update-v2-beta.json
+
+      - name: Upload update-v2-beta.json + exe to the latest-beta release
+        if: steps.channel.outputs.is_beta == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-beta
+          files: |
+            update-v2-beta.json
+            update-v2-beta.json.sig
+            TRM-Connect-v2-full-beta.exe

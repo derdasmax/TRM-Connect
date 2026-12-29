@@ -206,16 +206,16 @@ jobs:
             --out update-v2.json
           npx tauri signer sign -k "$TAURI_SIGNING_PRIVATE_KEY" -p "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" update-v2.json
 
+      # `gh release upload` only calls the asset-upload endpoint, not the
+      # release-metadata PATCH softprops/action-gh-release always also
+      # tries - which this repo's default GITHUB_TOKEN gets a plain 403
+      # "Resource not accessible by integration" on, even with
+      # `contents: write`, while tauri-action's own asset uploads just
+      # above (a different endpoint) work fine with the exact same token.
       - name: Upload update-v2.json + exe to the release
-        uses: softprops/action-gh-release@v2
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: v${{ steps.channel.outputs.version }}
-          files: |
-            update-v2.json
-            update-v2.json.sig
-            TRM-Connect-v2-full.exe
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "v${{ steps.channel.outputs.version }}" update-v2.json update-v2.json.sig TRM-Connect-v2-full.exe --clobber
 
       # The Beta channel (commands/beta_update.rs) needs one URL that's
       # always the newest pre-release's manifest - GitHub has no built-in
@@ -260,12 +260,6 @@ jobs:
 
       - name: Upload update-v2-beta.json + exe to the latest-beta release
         if: steps.channel.outputs.is_beta == 'true'
-        uses: softprops/action-gh-release@v2
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: latest-beta
-          files: |
-            update-v2-beta.json
-            update-v2-beta.json.sig
-            TRM-Connect-v2-full-beta.exe
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload latest-beta update-v2-beta.json update-v2-beta.json.sig TRM-Connect-v2-full-beta.exe --clobber

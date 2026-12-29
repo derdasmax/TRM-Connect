@@ -19,10 +19,10 @@ const PALETTE: Record<PinIconKey, GradientStops> = {
   recycle: { from: "#A1A1AA", to: "#52525B" },
   network: { from: "#5EEAD4", to: "#0F766E" },
   folder: { from: "#FCD34D", to: "#B45309" },
-  // Exactly the app logo's own gradient (design/logo.svg / Logo.tsx) - a
-  // remote-site pin is the one place that deliberately echoes the brand
-  // mark rather than getting its own color.
-  remote: { from: "#5CCBFF", to: "#0A47B8" },
+  // Exactly the app logo's own accent gradient (design/logo.svg / Logo.tsx's
+  // "R") - a remote-site pin is the one place that deliberately echoes the
+  // brand mark's blue rather than getting its own color.
+  remote: { from: "#9ACBFF", to: "#2F7FE0" },
 };
 
 /** The shared tile chrome every pin icon sits in: a squircle (~25% corner

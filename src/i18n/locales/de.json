@@ -191,7 +191,8 @@
       "badVersionAction": "Releases auf GitHub ansehen",
       "badVersionDismiss": "Verwerfen",
       "perMachineNotice": "Diese Installation benötigt Administratorrechte für Updates (sie wurde \"für alle Benutzer\" installiert). Neue Installationen brauchen das nicht mehr - eine einmalige Neuinstallation von GitHub schaltet künftige Updates auf den stillen Ablauf ohne UAC-Abfrage um.",
-      "perMachineAction": "Neuesten Installer herunterladen"
+      "perMachineAction": "Neuesten Installer herunterladen",
+      "perMachineMigrateAction": "Automatisch verschieben (keine Neuinstallation nötig)"
     },
     "legal": {
       "heading": "Rechtliches",

@@ -9,7 +9,7 @@ import { useUpdateStore } from "../../store/useUpdateStore";
 import { api, isTauri } from "../../lib/api";
 import { formatBytes, formatDate } from "../../lib/format";
 import { renderMarkdownToHtml } from "../../lib/markdown";
-import { listTimeMachineVersions, switchToPreviousVersion } from "../../lib/updaterV2";
+import { listTimeMachineVersions, migrateOffProgramFiles, switchToPreviousVersion } from "../../lib/updaterV2";
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-3 font-display text-base font-semibold text-zinc-100">{children}</h3>;
@@ -52,6 +52,8 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
   const [timeMachineVersions, setTimeMachineVersions] = useState<string[]>([]);
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const [migrating, setMigrating] = useState(false);
+  const [migrateError, setMigrateError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -69,6 +71,17 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
     // No success path to handle here - a successful switch ends with the
     // Rust side calling app.exit(0) and relaunching the old exe; this
     // process never gets to run any more of its own code.
+  };
+
+  const handleMigrateOffProgramFiles = () => {
+    setMigrating(true);
+    setMigrateError(null);
+    migrateOffProgramFiles().catch((e) => {
+      setMigrating(false);
+      setMigrateError(String(e));
+    });
+    // No success path here either - same reasoning as the Time Machine
+    // switch above, see migrate_off_program_files's own doc comment.
   };
 
   const releaseNotesHtml = useMemo(() => (releaseNotes ? renderMarkdownToHtml(releaseNotes) : null), [releaseNotes]);
@@ -110,13 +123,25 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
             <Info size={16} className="shrink-0" />
             {t("settings.updates.perMachineNotice")}
           </div>
-          <Button
-            variant="secondary"
-            className="self-start"
-            onClick={() => void openUrl("https://github.com/derdasmax/TRM-Connect/releases/latest")}
-          >
-            <ExternalLink size={14} /> {t("settings.updates.perMachineAction")}
-          </Button>
+          {migrateError && (
+            <div className="flex items-center gap-2 text-[12px] text-red-300">
+              <TriangleAlert size={13} className="shrink-0" />
+              {migrateError}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Button variant="primary" className="self-start" disabled={migrating} onClick={handleMigrateOffProgramFiles}>
+              {migrating ? <Loader2 size={14} className="animate-spin" /> : null}
+              {t("settings.updates.perMachineMigrateAction")}
+            </Button>
+            <Button
+              variant="secondary"
+              className="self-start"
+              onClick={() => void openUrl("https://github.com/derdasmax/TRM-Connect/releases/latest")}
+            >
+              <ExternalLink size={14} /> {t("settings.updates.perMachineAction")}
+            </Button>
+          </div>
         </div>
       )}
 

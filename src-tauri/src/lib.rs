@@ -328,6 +328,8 @@ pub fn run() {
             commands::update_v2::report_handover_ready,
             commands::update_v2::list_time_machine_versions,
             commands::update_v2::switch_to_previous_version,
+            commands::update_v2::needs_program_files_migration,
+            commands::update_v2::migrate_off_program_files,
             commands::browse::read_text_preview,
             commands::browse::write_text_file,
             commands::browse::quick_look_save_remote,

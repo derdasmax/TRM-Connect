@@ -191,7 +191,8 @@
       "badVersionAction": "View releases on GitHub",
       "badVersionDismiss": "Dismiss",
       "perMachineNotice": "This install needs administrator rights to update (it was installed \"for all users\"). New installs no longer need this - reinstalling once from GitHub switches future updates to the silent, no-admin-prompt flow.",
-      "perMachineAction": "Download the latest installer"
+      "perMachineAction": "Download the latest installer",
+      "perMachineMigrateAction": "Move automatically (no reinstall needed)"
     },
     "legal": {
       "heading": "Legal",

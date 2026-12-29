@@ -8,7 +8,7 @@
 //! named-pipe handover this module drives are `#[cfg(windows)]` and have
 //! never run on a real Windows machine.
 
-use crate::updater_v2::{guardian, handover, journal, manifest, swap};
+use crate::updater_v2::{guardian, handover, journal, manifest, migrate, swap};
 use serde::Serialize;
 use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter};
@@ -246,6 +246,35 @@ pub fn switch_to_previous_version(app: AppHandle, version: String) -> Result<(),
 #[cfg(not(windows))]
 #[tauri::command]
 pub fn switch_to_previous_version(_app: AppHandle, _version: String) -> Result<(), String> {
+    Err("the seamless switch is only implemented for Windows".into())
+}
+
+/// `true` if this install is still sitting under Program Files (a 1.0.2-
+/// or-earlier `perMachine` install, see `diagnostics::is_per_machine_install`)
+/// and therefore can't use the self-swap mechanism at all - it would need
+/// admin elevation for every single update, defeating the point. The
+/// Settings > Updates page offers the one-time move this unlocks.
+#[tauri::command]
+pub fn needs_program_files_migration() -> bool {
+    let Ok(current_exe) = std::env::current_exe() else { return false };
+    migrate::is_under_program_files(&current_exe)
+}
+
+#[cfg(windows)]
+#[tauri::command]
+pub fn migrate_off_program_files(app: AppHandle) -> Result<(), String> {
+    let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe_name = current_exe.file_name().and_then(|n| n.to_str()).ok_or("exe has no file name")?;
+    let plan = migrate::plan_migration(&current_exe, APP_IDENTIFIER, exe_name).ok_or("this install is not under Program Files")?;
+    migrate::perform_migration(&plan, "TRM-Connect").map_err(|e| format!("{e:?}"))?;
+    std::process::Command::new(&plan.target_exe).spawn().map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(())
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn migrate_off_program_files(_app: AppHandle) -> Result<(), String> {
     Err("the seamless switch is only implemented for Windows".into())
 }
 

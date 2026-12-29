@@ -215,3 +215,23 @@ export function listTimeMachineVersions(): Promise<string[]> {
 export function switchToPreviousVersion(version: string): Promise<void> {
   return invoke<void>("switch_to_previous_version", { version });
 }
+
+/** `true` for a 1.0.2-or-earlier `perMachine` install still sitting under
+ *  Program Files - it needs the one-time move `migrateOffProgramFiles`
+ *  performs before the seamless switch can work at all (self-swapping a
+ *  file under Program Files needs admin elevation every time, which is
+ *  exactly what this whole system exists to avoid). */
+export function needsProgramFilesMigration(): Promise<boolean> {
+  if (!isTauri()) return Promise.resolve(false);
+  return invoke<boolean>("needs_program_files_migration");
+}
+
+/** Copies the install to `%LOCALAPPDATA%`, points a new Start Menu
+ *  shortcut at it, and relaunches from there - no admin prompt, and the
+ *  old Program Files copy is left alone (removing it is a separate,
+ *  explicitly-confirmed, UAC-triggering step - not part of this pass,
+ *  see updater_v2::migrate's own doc comment). Exits this process on
+ *  success; the caller's promise only resolves on failure. */
+export function migrateOffProgramFiles(): Promise<void> {
+  return invoke<void>("migrate_off_program_files");
+}

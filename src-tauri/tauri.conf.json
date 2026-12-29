@@ -24,6 +24,7 @@
         "dragDropEnabled": true,
         "decorations": false,
         "transparent": true,
+        "visible": false,
         "windowEffects": {
           "effects": ["mica"]
         }

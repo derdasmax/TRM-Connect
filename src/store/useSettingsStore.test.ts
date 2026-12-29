@@ -87,6 +87,11 @@ describe("migrateSettings", () => {
     expect(migrated.pendingUpdateBootAttempts).toBe(0);
     expect(migrated.badUpdateVersion).toBeNull();
   });
+
+  it("defaults a pre-v12 install's splash-animation field", () => {
+    const migrated = migrateSettings({ accentColor: "blue" });
+    expect(migrated.splashAnimationEnabled).toBe(true);
+  });
 });
 
 describe("update rollback detection (registerBootAttempt / confirmBootSuccess)", () => {

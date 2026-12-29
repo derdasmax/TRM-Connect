@@ -3,7 +3,8 @@
     "loadingSites": "Lade Server…",
     "loadingTransfers": "Lade Übertragungen…",
     "resolvingHome": "Ermittle Basisordner…",
-    "ready": "Bereit"
+    "ready": "Bereit",
+    "version": "Version {{version}}"
   },
   "tray": {
     "firstUseTitle": "Läuft weiter",
@@ -115,7 +116,9 @@
       "accentColor": "Akzentfarbe",
       "reduceMotion": "Animationen reduzieren",
       "language": "Sprache",
-      "languageSystem": "Wie Windows"
+      "languageSystem": "Wie Windows",
+      "splashAnimation": "Startanimation",
+      "splashAnimationDescription": "Spielt die Marken-Animation beim Starten der App ab."
     },
     "themeMode": {
       "light": "Hell",

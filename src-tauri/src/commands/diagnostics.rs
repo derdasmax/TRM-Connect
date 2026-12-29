@@ -97,6 +97,18 @@ pub fn is_per_machine_install() -> bool {
         .unwrap_or(false)
 }
 
+/// True if this process was launched by the OS autostart entry (see
+/// `tauri_plugin_autostart::init`'s launch args in `lib.rs`), rather than
+/// by the user double-clicking the app or a shortcut. The frontend uses
+/// this, together with the "Start with Windows" setting, to decide
+/// whether to skip the splash animation and open straight to the tray
+/// instead of showing the main window - a launch nobody is watching
+/// shouldn't play a branded animation to no one.
+#[tauri::command]
+pub fn is_autostart_launch() -> bool {
+    std::env::args().any(|a| a == "--autostart")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,5 +119,11 @@ mod tests {
         // everywhere else this can only ever be a perUser-equivalent
         // install, so it must short-circuit to false regardless of path.
         assert!(!is_per_machine_install());
+    }
+
+    #[test]
+    fn autostart_launch_is_false_without_the_flag() {
+        // `cargo test`'s own process args never include it.
+        assert!(!is_autostart_launch());
     }
 }

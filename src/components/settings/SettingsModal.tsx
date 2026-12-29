@@ -26,6 +26,7 @@ import {
   Sparkles,
   Sun,
   Moon,
+  Wand2,
   TerminalSquare,
   Trash2,
   X as XIcon,
@@ -125,6 +126,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
     setAccentColor,
     reduceMotion,
     setReduceMotion,
+    splashAnimationEnabled,
+    setSplashAnimationEnabled,
     globalBandwidthLimitBps,
     setGlobalBandwidthLimitBps,
     maxConcurrentTransfers,
@@ -336,6 +339,13 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 title="Reduce animations"
                 description="Turns off decorative motion across the app."
                 control={<ToggleSwitch checked={reduceMotion} onChange={setReduceMotion} />}
+              />
+
+              <SettingsCard
+                icon={Wand2}
+                title={t("settings.appearance.splashAnimation")}
+                description={t("settings.appearance.splashAnimationDescription")}
+                control={<ToggleSwitch checked={splashAnimationEnabled} onChange={setSplashAnimationEnabled} />}
               />
             </div>
           )}

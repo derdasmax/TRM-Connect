@@ -3,7 +3,8 @@
     "loadingSites": "Loading sites…",
     "loadingTransfers": "Loading transfers…",
     "resolvingHome": "Resolving home folder…",
-    "ready": "Ready"
+    "ready": "Ready",
+    "version": "Version {{version}}"
   },
   "tray": {
     "firstUseTitle": "Still running",
@@ -115,7 +116,9 @@
       "accentColor": "Accent color",
       "reduceMotion": "Reduce motion",
       "language": "Language",
-      "languageSystem": "Match Windows"
+      "languageSystem": "Match Windows",
+      "splashAnimation": "Startup animation",
+      "splashAnimationDescription": "Plays the branded logo animation each time the app opens."
     },
     "themeMode": {
       "light": "Light",

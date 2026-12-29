@@ -48,7 +48,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--autostart"]),
+        ))
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 apply_rounded_corners(&window);
@@ -215,6 +218,7 @@ pub fn run() {
             commands::diagnostics::export_diagnostics,
             commands::diagnostics::get_diagnostics_info,
             commands::diagnostics::is_per_machine_install,
+            commands::diagnostics::is_autostart_launch,
             commands::tray::take_quit_requested,
             commands::tray::set_tray_tooltip,
             commands::ssh_keys::list_ssh_keys,

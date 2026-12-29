@@ -1,4 +1,4 @@
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { SplashScreen } from "./components/layout/SplashScreen";
 import { OnboardingTour } from "./components/onboarding/OnboardingTour";
@@ -29,9 +29,22 @@ import { startUpdateScheduler } from "./lib/updateScheduler";
 import { initTray } from "./lib/tray";
 import { UpdateCountdownDialog } from "./components/layout/UpdateCountdownDialog";
 
-export default function App() {
+interface AppProps {
+  /** Skip the splash animation entirely - set for a silent autostart-to-
+   *  tray launch (nobody's watching) and for a relaunch right after a
+   *  silent background update (the "seamless switch" case - no cut, no
+   *  re-introducing the brand to someone who was using the app a second
+   *  ago). The window itself still shows normally in the latter case. */
+  skipSplashAnimation?: boolean;
+}
+
+export default function App({ skipSplashAnimation = false }: AppProps) {
   const [appReady, setAppReady] = useState(false);
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(!skipSplashAnimation);
+  // True for the ~0.4s the splash's logo is mid-flight to the titlebar -
+  // lets the content underneath sharpen out of a light blur in sync with
+  // it, instead of a hard cut once the splash fully unmounts.
+  const [splashTransitioning, setSplashTransitioning] = useState(false);
   const [loadingStep, setLoadingStep] = useState(() => i18next.t("splash.loadingSites"));
 
   const { load: loadSites } = useSitesStore();
@@ -122,40 +135,57 @@ export default function App() {
   }, []);
 
   return (
-    <div className="flex h-screen flex-col text-zinc-200">
-      {showSplash && (
-        <SplashScreen appReady={appReady} loadingStep={loadingStep} onExited={() => setShowSplash(false)} />
-      )}
+    <>
+      {/* A `filter` on an ancestor turns it into a containing block for
+       *  `position: fixed` descendants in most browsers - the splash HAS
+       *  to be a sibling of this blurred wrapper, not a child of it, or
+       *  its own fixed overlay would get trapped and blurred along with
+       *  everything else. */}
+      <motion.div
+        className="flex h-screen flex-col text-zinc-200"
+        animate={{ filter: !showSplash || splashTransitioning ? "blur(0px)" : "blur(6px)" }}
+        initial={false}
+        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <AnimatePresence>
+          {!showSplash && !onboardingCompleted && (
+            <OnboardingTour onDone={() => useOnboardingStore.getState().complete()} />
+          )}
+        </AnimatePresence>
 
-      <AnimatePresence>
-        {!showSplash && !onboardingCompleted && (
-          <OnboardingTour onDone={() => useOnboardingStore.getState().complete()} />
-        )}
-      </AnimatePresence>
+        <TitleBar />
 
-      <TitleBar />
+        <div className="flex min-h-0 flex-1">
+          <Sidebar />
+          <div className="flex min-h-0 flex-1 flex-col">
+            {tabs.map((tab) => (
+              <div key={tab.id} className={cn("flex min-h-0 flex-1 flex-col", tab.id !== activeTabId && "hidden")}>
+                <ConnectionWorkspace tabId={tab.id} active={tab.id === activeTabId} />
+              </div>
+            ))}
 
-      <div className="flex min-h-0 flex-1">
-        <Sidebar />
-        <div className="flex min-h-0 flex-1 flex-col">
-          {tabs.map((tab) => (
-            <div key={tab.id} className={cn("flex min-h-0 flex-1 flex-col", tab.id !== activeTabId && "hidden")}>
-              <ConnectionWorkspace tabId={tab.id} active={tab.id === activeTabId} />
-            </div>
-          ))}
-
-          <TransferQueuePanel />
+            <TransferQueuePanel />
+          </div>
         </div>
-      </div>
 
-      <SettingsModal open={settingsModalOpen} onClose={() => useUiStore.getState().closeSettingsModal()} />
-      <TransferHistoryModal open={historyModalOpen} onClose={() => useUiStore.getState().closeHistoryModal()} />
-      <CommandPalette />
-      <UpdateCountdownDialog />
-      <ToastContainer />
-      {whatsNew && (
-        <WhatsNewModal version={whatsNew.version} notes={whatsNew.notes} onClose={() => setWhatsNew(null)} />
+        <SettingsModal open={settingsModalOpen} onClose={() => useUiStore.getState().closeSettingsModal()} />
+        <TransferHistoryModal open={historyModalOpen} onClose={() => useUiStore.getState().closeHistoryModal()} />
+        <CommandPalette />
+        <UpdateCountdownDialog />
+        <ToastContainer />
+        {whatsNew && (
+          <WhatsNewModal version={whatsNew.version} notes={whatsNew.notes} onClose={() => setWhatsNew(null)} />
+        )}
+      </motion.div>
+
+      {showSplash && (
+        <SplashScreen
+          appReady={appReady}
+          loadingStep={loadingStep}
+          onExitStart={() => setSplashTransitioning(true)}
+          onExited={() => setShowSplash(false)}
+        />
       )}
-    </div>
+    </>
   );
 }

@@ -16,6 +16,11 @@ interface SettingsState {
   language: AppLanguage;
   accentColor: AccentColor;
   reduceMotion: boolean;
+  /** The branded startup animation (Settings -> Appearance). Off shows a
+   *  brief static logo fade instead - same as `reduceMotion`, but a
+   *  separate switch since someone may want full motion elsewhere in the
+   *  app while skipping the one animation they'll see every single launch. */
+  splashAnimationEnabled: boolean;
   transferQueueCollapsed: boolean;
   /** Bandwidth cap shared by every active transfer, in bytes/sec; 0 = unlimited. */
   globalBandwidthLimitBps: number;
@@ -106,6 +111,7 @@ interface SettingsState {
   setLanguage: (language: AppLanguage) => void;
   setAccentColor: (color: AccentColor) => void;
   setReduceMotion: (v: boolean) => void;
+  setSplashAnimationEnabled: (v: boolean) => void;
   setTransferQueueCollapsed: (v: boolean) => void;
   setGlobalBandwidthLimitBps: (v: number) => void;
   setMaxConcurrentTransfers: (v: number) => void;
@@ -160,6 +166,7 @@ export const useSettingsStore = create<SettingsState>()(
       language: "system",
       accentColor: "blue",
       reduceMotion: false,
+      splashAnimationEnabled: true,
       transferQueueCollapsed: false,
       globalBandwidthLimitBps: 0,
       maxConcurrentTransfers: 3,
@@ -197,6 +204,7 @@ export const useSettingsStore = create<SettingsState>()(
       setLanguage: (language) => set({ language }),
       setAccentColor: (accentColor) => set({ accentColor }),
       setReduceMotion: (reduceMotion) => set({ reduceMotion }),
+      setSplashAnimationEnabled: (splashAnimationEnabled) => set({ splashAnimationEnabled }),
       setTransferQueueCollapsed: (transferQueueCollapsed) => set({ transferQueueCollapsed }),
       setGlobalBandwidthLimitBps: (globalBandwidthLimitBps) => set({ globalBandwidthLimitBps }),
       setMaxConcurrentTransfers: (v) => set({ maxConcurrentTransfers: Math.max(1, Math.min(10, v)) }),
@@ -263,7 +271,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "trm-connect.settings",
-      version: 11,
+      version: 12,
       migrate: migrateSettings,
     },
   ),
@@ -321,6 +329,8 @@ export function migrateSettings(persisted: unknown): SettingsState {
   if (state.startWithWindows === undefined) state.startWithWindows = false;
   if (!state.trayGlobalHotkey) state.trayGlobalHotkey = "CommandOrControl+Alt+T";
   if (state.trayFirstUseNoticeShown === undefined) state.trayFirstUseNoticeShown = false;
+  // v11 -> v12: new SplashScreen (Teil B) + autostart-to-tray option.
+  if (state.splashAnimationEnabled === undefined) state.splashAnimationEnabled = true;
   return state;
 }
 

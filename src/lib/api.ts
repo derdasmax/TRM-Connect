@@ -53,6 +53,7 @@ export const api = {
   exportDiagnostics: (destination: string) => invoke<void>("export_diagnostics", { destination }),
   getDiagnosticsInfo: () => invoke<DiagnosticsInfo>("get_diagnostics_info"),
   isPerMachineInstall: () => invoke<boolean>("is_per_machine_install"),
+  isAutostartLaunch: () => invoke<boolean>("is_autostart_launch"),
   takeQuitRequested: () => invoke<boolean>("take_quit_requested"),
   setTrayTooltip: (text: string) => invoke<void>("set_tray_tooltip", { text }),
 

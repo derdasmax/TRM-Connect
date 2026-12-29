@@ -170,7 +170,9 @@ export function TitleBar() {
   return (
     <div className="flex shrink-0 flex-col">
       <div onMouseDown={onTitleBarMouseDown} className="flex h-8 shrink-0 select-none items-center gap-2 pl-2">
-        <Logo size={16} className="mx-1 shrink-0" />
+        <motion.div layoutId="brand-logo" className="mx-1 flex h-4 w-4 shrink-0 items-center justify-center">
+          <Logo size={16} />
+        </motion.div>
         <span className="shrink-0 text-[12px] font-semibold text-zinc-200">TRM-Connect</span>
         <button
           onClick={() => useUiStore.getState().openSettingsModal("updates")}

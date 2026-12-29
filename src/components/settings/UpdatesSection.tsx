@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, ExternalLink, Info, Loader2, RefreshCw, RotateCw, ShieldAlert, SkipForward, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Clock, Download, ExternalLink, Info, Loader2, RefreshCw, RotateCw, ShieldAlert, SkipForward, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -9,6 +9,7 @@ import { useUpdateStore } from "../../store/useUpdateStore";
 import { api, isTauri } from "../../lib/api";
 import { formatBytes, formatDate } from "../../lib/format";
 import { renderMarkdownToHtml } from "../../lib/markdown";
+import { listTimeMachineVersions, switchToPreviousVersion } from "../../lib/updaterV2";
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-3 font-display text-base font-semibold text-zinc-100">{children}</h3>;
@@ -48,11 +49,27 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
     installSkipped,
   } = useUpdateStore();
   const [perMachine, setPerMachine] = useState(false);
+  const [timeMachineVersions, setTimeMachineVersions] = useState<string[]>([]);
+  const [switchingTo, setSwitchingTo] = useState<string | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isTauri()) return;
     void api.isPerMachineInstall().then(setPerMachine).catch(() => {});
+    void listTimeMachineVersions().then(setTimeMachineVersions).catch(() => {});
   }, []);
+
+  const handleSwitchToPreviousVersion = (previousVersion: string) => {
+    setSwitchingTo(previousVersion);
+    setSwitchError(null);
+    switchToPreviousVersion(previousVersion).catch((e) => {
+      setSwitchingTo(null);
+      setSwitchError(String(e));
+    });
+    // No success path to handle here - a successful switch ends with the
+    // Rust side calling app.exit(0) and relaunching the old exe; this
+    // process never gets to run any more of its own code.
+  };
 
   const releaseNotesHtml = useMemo(() => (releaseNotes ? renderMarkdownToHtml(releaseNotes) : null), [releaseNotes]);
 
@@ -276,6 +293,34 @@ export function UpdatesSection({ appVersion }: { appVersion: string | null }) {
         </div>
         <ToggleSwitch checked={autoRestartAfterUpdate} onChange={setAutoRestartAfterUpdate} />
       </div>
+
+      {timeMachineVersions.length > 0 && (
+        <>
+          <SectionHeading>{t("settings.updates.timeMachineHeading")}</SectionHeading>
+          <div className="flex flex-col gap-2">
+            {switchError && (
+              <div className="flex items-center gap-2 rounded-card border border-red-900/40 bg-red-950/20 px-4 py-2 text-[13px] text-red-300">
+                <TriangleAlert size={14} className="shrink-0" />
+                {switchError}
+              </div>
+            )}
+            {timeMachineVersions.map((v) => (
+              <div key={v} className="flex items-center gap-3 rounded-card border border-surface-border bg-surface-2 px-4 py-3">
+                <Clock size={16} className="shrink-0 text-zinc-500" />
+                <div className="min-w-0 flex-1 text-[13px] font-medium text-zinc-100">{v}</div>
+                <Button
+                  variant="secondary"
+                  disabled={switchingTo !== null}
+                  onClick={() => handleSwitchToPreviousVersion(v)}
+                >
+                  {switchingTo === v ? <Loader2 size={14} className="animate-spin" /> : null}
+                  {t("settings.updates.timeMachineSwitch")}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

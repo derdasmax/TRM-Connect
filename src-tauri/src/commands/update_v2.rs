@@ -216,6 +216,39 @@ pub async fn report_handover_ready(_token: String) -> Result<(), String> {
     Err("the seamless switch is only implemented for Windows".into())
 }
 
+/// The "Zeitmaschine": the up-to-2 most recently *confirmed-good* past
+/// versions (see `guardian::confirm_boot_success`) - each one still has
+/// its own exe sitting in `versions/<version>.exe`, left there by the
+/// `perform_swap` that upgraded away from it, so switching back to one is
+/// the same "swap a backup exe into place and relaunch" mechanism as the
+/// crash-loop guardian's own automatic rollback, just user-initiated.
+#[tauri::command]
+pub fn list_time_machine_versions() -> Vec<String> {
+    let Some(app_data_dir) = guardian::default_app_data_dir(APP_IDENTIFIER) else {
+        return Vec::new();
+    };
+    let state = guardian::load(&app_data_dir);
+    state.good_versions.into_iter().filter(|v| v != env!("CARGO_PKG_VERSION")).collect()
+}
+
+#[cfg(windows)]
+#[tauri::command]
+pub fn switch_to_previous_version(app: AppHandle, version: String) -> Result<(), String> {
+    let current_version = env!("CARGO_PKG_VERSION");
+    let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let install_dir = current_exe.parent().ok_or("exe has no parent directory")?;
+    let app_name = current_exe.file_name().and_then(|n| n.to_str()).ok_or("exe has no file name")?;
+    swap::rollback_to_last_good(install_dir, app_name, current_version, &version).map_err(|e| format!("{e:?}"))?;
+    app.exit(0);
+    Ok(())
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn switch_to_previous_version(_app: AppHandle, _version: String) -> Result<(), String> {
+    Err("the seamless switch is only implemented for Windows".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

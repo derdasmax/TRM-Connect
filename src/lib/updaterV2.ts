@@ -199,3 +199,19 @@ export async function applyIncomingHandoverIfAny(): Promise<{ isHandoverLaunch: 
 
   return { isHandoverLaunch: true, reportReady: () => void reportHandoverReady(token).catch(() => {}) };
 }
+
+/** The "Zeitmaschine": up to 2 previously-confirmed-good versions this
+ *  install can switch back to - see guardian::confirm_boot_success and
+ *  swap::rollback_to_last_good on the Rust side. */
+export function listTimeMachineVersions(): Promise<string[]> {
+  if (!isTauri()) return Promise.resolve([]);
+  return invoke<string[]>("list_time_machine_versions");
+}
+
+/** Switches to a previous version right now, by the user's own choice -
+ *  same underlying mechanism as the crash-loop guardian's automatic
+ *  rollback, just not gated on an actual crash. Exits this process on
+ *  success; the caller's promise only resolves on failure. */
+export function switchToPreviousVersion(version: string): Promise<void> {
+  return invoke<void>("switch_to_previous_version", { version });
+}

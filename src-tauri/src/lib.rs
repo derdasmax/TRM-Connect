@@ -326,6 +326,8 @@ pub fn run() {
             commands::update_v2::handover_launch_token,
             commands::update_v2::receive_handover_state,
             commands::update_v2::report_handover_ready,
+            commands::update_v2::list_time_machine_versions,
+            commands::update_v2::switch_to_previous_version,
             commands::browse::read_text_preview,
             commands::browse::write_text_file,
             commands::browse::quick_look_save_remote,

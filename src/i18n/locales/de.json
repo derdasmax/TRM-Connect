@@ -181,6 +181,8 @@
       "nightlyTime": "Nächtliche Installationszeit",
       "autoRestart": "Nach der Installation automatisch neu starten",
       "autoRestartDescription": "Aus wartet, bis du die App selbst das nächste Mal beendest und wieder öffnest.",
+      "timeMachineHeading": "Zeitmaschine",
+      "timeMachineSwitch": "Zurückwechseln",
       "timingDescriptionImmediately": "wird sofort installiert",
       "timingDescriptionWhenIdle": "wird installiert, sobald keine Übertragung mehr läuft",
       "timingDescriptionOnClose": "wird beim nächsten Schließen der App installiert",

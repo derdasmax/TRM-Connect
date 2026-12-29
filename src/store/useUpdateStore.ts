@@ -4,6 +4,7 @@ import { checkForUpdate, relaunch, type Update } from "../lib/updater";
 import { api } from "../lib/api";
 import { useSettingsStore } from "./useSettingsStore";
 import { useWhatsNewStore } from "./useWhatsNewStore";
+import { applyUpdateV2, checkForUpdateV2, downloadAndStageUpdateV2, type UpdateV2Info } from "../lib/updaterV2";
 
 export type UpdateStatus =
   | "idle"
@@ -82,6 +83,14 @@ interface UpdateState {
    *  channel's own check (see commands/beta_update.rs) - there is no
    *  `Update` resource on the JS side for that path, only this id. */
   _betaUpdateId: string | null;
+  /** Set instead of either of the above when the pending update came from
+   *  the "seamless switch" system (updater_v2) - checked first, on every
+   *  channel, since that's the mechanism every 1.2.0+ install actually
+   *  uses; `_update`/`_betaUpdateId` only ever end up set for whatever a
+   *  pre-1.2.0 install's old tauri-plugin-updater feed finds, as its one
+   *  old-style catch-up update onto the version that first carries this
+   *  mechanism. See updater_v2/mod.rs's doc comment. */
+  _v2Info: UpdateV2Info | null;
   /** `silent`: background check on startup - a failure leaves the state
    *  idle instead of showing an error nobody asked for. */
   check: (opts?: { silent?: boolean }) => Promise<void>;
@@ -115,11 +124,28 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
   countdownOpen: false,
   _update: null,
   _betaUpdateId: null,
+  _v2Info: null,
 
   check: async (opts) => {
     set({ status: "checking", errorMessage: null, errorDetail: null });
     const channel = useSettingsStore.getState().updateChannel;
     try {
+      const v2 = await checkForUpdateV2(channel === "beta");
+      if (v2) {
+        const skipped = useSettingsStore.getState().skippedUpdateVersion === v2.version;
+        set({
+          status: skipped ? "skipped" : "available",
+          version: v2.version,
+          releaseNotes: useSettingsStore.getState().language === "de" ? v2.notesDe : v2.notesEn,
+          releaseDate: v2.pubDate,
+          downloadSizeBytes: v2.size,
+          _update: null,
+          _betaUpdateId: null,
+          _v2Info: v2,
+        });
+        return;
+      }
+
       if (channel === "beta") {
         const update = await api.checkBetaUpdate();
         if (update) {
@@ -132,9 +158,10 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
             downloadSizeBytes: null,
             _update: null,
             _betaUpdateId: update.id,
+            _v2Info: null,
           });
         } else {
-          set({ status: "up-to-date", _update: null, _betaUpdateId: null });
+          set({ status: "up-to-date", _update: null, _betaUpdateId: null, _v2Info: null });
         }
         return;
       }
@@ -150,9 +177,10 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
           downloadSizeBytes: null,
           _update: update,
           _betaUpdateId: null,
+          _v2Info: null,
         });
       } else {
-        set({ status: "up-to-date", _update: null, _betaUpdateId: null });
+        set({ status: "up-to-date", _update: null, _betaUpdateId: null, _v2Info: null });
       }
     } catch (e) {
       const raw = String(e);
@@ -166,14 +194,23 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
   },
 
   predownload: async () => {
-    const { status, _update: update, _betaUpdateId: betaUpdateId } = get();
-    if (!update && !betaUpdateId) return;
+    const { status, _update: update, _betaUpdateId: betaUpdateId, _v2Info: v2Info } = get();
+    if (!update && !betaUpdateId && !v2Info) return;
     if (status === "downloaded" || status === "installing") return;
     set({ status: "downloading", downloadProgress: 0, errorMessage: null, errorDetail: null });
     let contentLength = 0;
     let downloaded = 0;
     try {
-      if (betaUpdateId) {
+      if (v2Info) {
+        const unlisten = await listen<{ downloaded: number; total: number }>("update-v2://download-progress", (event) => {
+          set({ downloadSizeBytes: event.payload.total, downloadProgress: Math.min(100, Math.round((event.payload.downloaded / event.payload.total) * 100)) });
+        });
+        try {
+          await downloadAndStageUpdateV2(useSettingsStore.getState().updateChannel === "beta");
+        } finally {
+          unlisten();
+        }
+      } else if (betaUpdateId) {
         const unlisten = await listen<{ chunk: number; total: number | null }>("beta-update://progress", (event) => {
           contentLength = event.payload.total ?? contentLength;
           downloaded += event.payload.chunk;
@@ -213,18 +250,30 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
   },
 
   install: async (opts) => {
-    const { _update: update, _betaUpdateId: betaUpdateId, version, releaseNotes, status } = get();
+    const { _update: update, _betaUpdateId: betaUpdateId, _v2Info: v2Info, version, releaseNotes, status } = get();
     if (status !== "downloaded") return;
-    if (!update && !betaUpdateId) return;
+    if (!update && !betaUpdateId && !v2Info) return;
     const restartAfterInstall = opts?.restartAfterInstall ?? useSettingsStore.getState().autoRestartAfterUpdate;
     set({ status: "installing", countdownOpen: false });
     try {
       // Carried across the relaunch so the new version's first start can
       // show "What's new" with these exact notes - see useWhatsNewStore.
       if (version) useWhatsNewStore.getState().setPending(version, releaseNotes);
+      if (v2Info) {
+        // The seamless switch always restarts, by its very nature - there
+        // is no "install now, relaunch later" split on this path the way
+        // the old installer-based flow has (restartAfterInstall is
+        // meaningless here; the old window hides the moment the new one
+        // reports ready, not on some separate later trigger).
+        await applyUpdateV2(v2Info.version);
+        return;
+      }
       // Marks this version as "attempting to boot" so App.tsx's startup
       // effect can detect two back-to-back crashes after it - see
-      // confirmBootSuccess / registerBootAttempt in useSettingsStore.
+      // confirmBootSuccess / registerBootAttempt in useSettingsStore. Only
+      // meaningful for the old installer-based path - the seamless switch
+      // has its own, more thorough crash-loop guard (updater_v2::guardian)
+      // that runs before this JS even starts.
       if (version) useSettingsStore.getState().setPendingUpdateVersion(version);
       if (betaUpdateId) {
         await api.installBetaUpdate(betaUpdateId, restartAfterInstall);
@@ -268,5 +317,6 @@ export const useUpdateStore = create<UpdateState>()((set, get) => ({
       countdownOpen: false,
       _update: null,
       _betaUpdateId: null,
+      _v2Info: null,
     }),
 }));

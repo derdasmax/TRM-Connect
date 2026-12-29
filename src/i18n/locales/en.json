@@ -181,6 +181,8 @@
       "nightlyTime": "Nightly install time",
       "autoRestart": "Restart automatically after installing",
       "autoRestartDescription": "Off waits for the next time you quit and reopen the app yourself.",
+      "timeMachineHeading": "Time Machine",
+      "timeMachineSwitch": "Switch back",
       "timingDescriptionImmediately": "will install right away",
       "timingDescriptionWhenIdle": "will install once no transfer is running",
       "timingDescriptionOnClose": "will install the next time you close the app",

@@ -56,9 +56,28 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 # so there's a single copy in the dependency graph.
 base64 = "0.23.1"
 
+# -- Update v2 ("seamless switch" - see src/updater_v2) ----------------------
+# Hashing downloaded update packages against the manifest's sha256. Same
+# version trm-core already resolves, so there's a single copy in the graph.
+sha2 = "0.10"
+# Verifying update-v2.json's signature against the same minisign keypair
+# tauri-plugin-updater's own `pubkey` already uses (see tauri.conf.json) -
+# a small, dependency-free implementation of the exact same primitive.
+minisign-verify = "0.2"
+# Downloading the raw update package/manifest over HTTPS, with resumable
+# (Range-header) downloads for an interrupted transfer. rustls instead of
+# the platform TLS stack, so this builds the same way on every CI runner.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+# Correct "is this actually newer" comparison (1.9.0 < 1.10.0, which a plain
+# string compare gets wrong) and downgrade rejection.
+semver = "1"
+
 # Matches the exact `windows` version tauri itself pins, so there's a single
 # resolved copy in the dependency graph and `window.hwnd()` (which returns
 # tauri's own re-export of `windows::Win32::Foundation::HWND`) is usable
 # directly without a type mismatch.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+
+[dev-dependencies]
+tempfile = "3"

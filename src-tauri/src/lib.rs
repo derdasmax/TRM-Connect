@@ -1,5 +1,6 @@
 mod commands;
 mod state;
+mod updater_v2;
 
 use state::AppState;
 use tauri::{
@@ -38,7 +39,58 @@ fn apply_rounded_corners(window: &tauri::WebviewWindow) {
 fn apply_rounded_corners(_window: &tauri::WebviewWindow) {}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Crash-loop protection + the self-swap's crash-repair pass - both run
+/// before `tauri::Builder` is even constructed, so they catch a crash so
+/// early the webview never loads. See `updater_v2::guardian`'s doc comment
+/// for why this needs its own hand-rolled app-data path instead of Tauri's
+/// resolver, and `updater_v2::mod`'s top-level note on what in this module
+/// tree is genuinely verified vs. real-but-untested-on-Windows.
+///
+/// Returns `true` if this process should proceed to `tauri::Builder::default()`
+/// normally, `false` if it just handed off to a rolled-back last-known-good
+/// version (or tried to and failed) and must exit without ever showing a window.
+fn run_startup_guardian() -> bool {
+    use updater_v2::guardian::{self, StartupDecision};
+    use updater_v2::swap;
+
+    let version = env!("CARGO_PKG_VERSION");
+    let Some(app_data_dir) = guardian::default_app_data_dir("com.trmconnect.app") else {
+        return true; // can't even find where the journal/boot-state would live - proceed normally rather than block startup entirely
+    };
+
+    let _ = swap::repair_at_startup(&app_data_dir, version);
+
+    let locked_version = match guardian::on_process_start(&app_data_dir, version) {
+        StartupDecision::Proceed | StartupDecision::ProceedOnSecondChance => return true,
+        StartupDecision::JustLocked { locked_version } => locked_version,
+        StartupDecision::AlreadyLocked => version.to_string(),
+    };
+
+    let state = guardian::load(&app_data_dir);
+    let Some(good_version) = state.good_versions.first() else {
+        // No known-good version to fall back to (e.g. this is the very
+        // first install and it's already crashing) - nothing safe to do
+        // but let it proceed and show its own error UI/log as normal.
+        return true;
+    };
+    let Ok(current_exe) = std::env::current_exe() else { return true };
+    let Some(install_dir) = current_exe.parent() else { return true };
+    let Some(app_name) = current_exe.file_name().and_then(|n| n.to_str()) else { return true };
+
+    match swap::rollback_to_last_good(install_dir, app_name, &locked_version, good_version) {
+        Ok(()) => false,
+        Err(e) => {
+            log::error!("rollback to last-known-good version {good_version} failed: {e:?}");
+            true // the rollback itself failed - better to still try starting normally than to leave the user with nothing
+        }
+    }
+}
+
 pub fn run() {
+    if !run_startup_guardian() {
+        return;
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -55,6 +107,21 @@ pub fn run() {
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 apply_rounded_corners(&window);
+            }
+
+            // Mirrors `run_startup_guardian`'s own ~"stayed up a bit"
+            // window: once the app has actually been running this long
+            // without the whole process dying, this version is confirmed
+            // good - clears any crash-loop count and becomes an eligible
+            // Time Machine entry. 5s, not "first frame rendered", on
+            // purpose: a crash in the first few seconds of real use (not
+            // just a successful paint) is exactly what this guards against.
+            if let Some(app_data_dir) = updater_v2::guardian::default_app_data_dir("com.trmconnect.app") {
+                let version = env!("CARGO_PKG_VERSION").to_string();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                    updater_v2::guardian::confirm_boot_success(&app_data_dir, &version);
+                });
             }
 
             // Always on, not just in debug builds - a user hitting a real

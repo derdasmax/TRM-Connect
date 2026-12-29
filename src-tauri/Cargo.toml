@@ -71,6 +71,10 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 # Correct "is this actually newer" comparison (1.9.0 < 1.10.0, which a plain
 # string compare gets wrong) and downgrade rejection.
 semver = "1"
+# `StreamExt` on `reqwest`'s chunked download body, for update_v2's
+# progress-reporting streamed download. Same version trm-core already
+# resolves, so there's a single copy in the graph.
+futures = "0.3.34"
 
 # Matches the exact `windows` version tauri itself pins, so there's a single
 # resolved copy in the dependency graph and `window.hwnd()` (which returns

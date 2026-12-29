@@ -31,6 +31,7 @@ import { useRecentPathsStore } from "../../store/useRecentPathsStore";
 import { useSitesStore } from "../../store/useSitesStore";
 import { useToastStore } from "../../store/useToastStore";
 import { useTabsStore } from "../../store/useTabsStore";
+import { useHandoverSnapshotStore, type TabHandoverSnapshot } from "../../store/useHandoverSnapshotStore";
 import { useUiStore } from "../../store/useUiStore";
 import { createUndoStore } from "../../store/useUndoStore";
 import { newPinId } from "../../lib/types";
@@ -151,6 +152,26 @@ export function ConnectionWorkspace({ tabId, active }: ConnectionWorkspaceProps)
     if (homeDir) localPane.navigate(useSessionStore.getState().lastLocalPath || homeDir);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homeDir]);
+
+  // Lets a seamless-update handover (see updaterV2.ts) ask this tab for a
+  // "where are you right now" snapshot without lifting all of this state
+  // into a shared store - a ref so the registered function always reads
+  // the latest closure values without re-registering on every render.
+  const handoverSnapshotRef = useRef<() => TabHandoverSnapshot>(null!);
+  handoverSnapshotRef.current = () => ({
+    tabId,
+    siteId: activeSiteId,
+    localPath: localPane.path,
+    remotePath: connection ? remotePane.path : null,
+    selection: [...localPane.selection, ...remotePane.selection],
+    activeView: terminalOpen ? "terminal" : "explorer",
+    terminalOpen,
+  });
+  useEffect(() => {
+    const { register, unregister } = useHandoverSnapshotStore.getState();
+    register(tabId, () => handoverSnapshotRef.current());
+    return () => unregister(tabId);
+  }, [tabId]);
 
   useEffect(() => {
     // Gated on `homeDir` too: before it resolves, `localPane.path` is still

@@ -13,3 +13,4 @@ pub mod sync;
 pub mod terminal;
 pub mod transfer;
 pub mod tray;
+pub mod update_v2;

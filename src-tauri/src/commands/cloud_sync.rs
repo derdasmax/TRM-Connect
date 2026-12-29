@@ -98,7 +98,7 @@ pub async fn cloud_sync_push(
     let result = {
         let mut client = conn.client.lock().await;
         let mut control = new_control();
-        client.upload(&tmp, &remote_path, TransferMode::Auto, &mut control).await
+        client.upload(&tmp, &remote_path, TransferMode::Auto, 0, &mut control).await
     };
     let _ = tokio::fs::remove_file(&tmp).await;
     result.map(|_| ()).map_err(|e| e.to_string())
@@ -126,7 +126,7 @@ pub async fn cloud_sync_pull(
     let download_result = {
         let mut client = conn.client.lock().await;
         let mut control = new_control();
-        client.download(&remote_path, &tmp, TransferMode::Auto, &mut control).await
+        client.download(&remote_path, &tmp, TransferMode::Auto, 0, &mut control).await
     };
     download_result.map_err(|e| e.to_string())?;
 

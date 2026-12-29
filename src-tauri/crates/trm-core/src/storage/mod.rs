@@ -162,6 +162,42 @@ impl SiteStore {
         Ok(profile)
     }
 
+    /// Clears any saved secret this cipher can no longer decrypt (e.g. after
+    /// the keyring key was lost/rotated), so a dead site doesn't keep
+    /// failing to connect forever - the user just gets prompted to re-enter
+    /// it on the next connect, same as a site that never had one saved.
+    /// Returns the display names of affected sites, for a one-time notice.
+    pub fn heal_undecryptable_secrets(&self) -> Result<Vec<String>, StoreError> {
+        let mut healed = Vec::new();
+        {
+            let mut sites = self.cache.write().unwrap();
+            for site in sites.iter_mut() {
+                let broken = match &site.auth {
+                    AuthMethod::Password { password } => {
+                        password.is_encrypted && !password.is_empty() && self.cipher.decrypt(&password.value).is_err()
+                    }
+                    AuthMethod::PrivateKey { passphrase, .. } => {
+                        passphrase.is_encrypted && !passphrase.is_empty() && self.cipher.decrypt(&passphrase.value).is_err()
+                    }
+                    AuthMethod::Agent => false,
+                };
+                if !broken {
+                    continue;
+                }
+                match &mut site.auth {
+                    AuthMethod::Password { password } => *password = crate::model::SecretField::empty(),
+                    AuthMethod::PrivateKey { passphrase, .. } => *passphrase = crate::model::SecretField::empty(),
+                    AuthMethod::Agent => {}
+                }
+                healed.push(site.name.clone());
+            }
+        }
+        if !healed.is_empty() {
+            self.flush()?;
+        }
+        Ok(healed)
+    }
+
     fn encrypt_secrets(&self, auth: &mut AuthMethod) -> Result<(), StoreError> {
         match auth {
             AuthMethod::Password { password } => {

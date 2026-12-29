@@ -110,6 +110,15 @@ pub async fn cancel_transfer(state: State<'_, AppState>, task_id: String) -> Res
     Ok(())
 }
 
+/// Re-queues a failed transfer. If the destination still holds exactly as
+/// many bytes as it had when the transfer failed, it continues from there
+/// (SFTP/FTP) instead of starting over; SCP always restarts.
+#[tauri::command]
+pub async fn retry_transfer(state: State<'_, AppState>, task_id: String) -> Result<(), String> {
+    state.transfer_engine.retry(&task_id);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn pause_all_transfers(state: State<'_, AppState>) -> Result<(), String> {
     state.transfer_engine.pause_all();
@@ -146,6 +155,14 @@ pub async fn prioritize_transfer(state: State<'_, AppState>, task_id: String) ->
 #[tauri::command]
 pub async fn set_global_bandwidth_limit(state: State<'_, AppState>, bytes_per_sec: u64) -> Result<(), String> {
     state.transfer_engine.set_global_limit(bytes_per_sec);
+    Ok(())
+}
+
+/// How many queued transfers may run at once (clamped to at least 1) -
+/// lets many small files move in parallel instead of strictly one at a time.
+#[tauri::command]
+pub async fn set_max_concurrent_transfers(state: State<'_, AppState>, count: u32) -> Result<(), String> {
+    state.transfer_engine.set_max_concurrent(count as usize);
     Ok(())
 }
 

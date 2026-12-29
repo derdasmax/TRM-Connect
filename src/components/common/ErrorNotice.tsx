@@ -31,7 +31,7 @@ export function ErrorNotice({ raw, className }: ErrorNoticeProps) {
         )}
       </div>
       {expanded && showToggle && (
-        <div className={cn("mt-1 rounded bg-black/20 px-2 py-1 font-mono text-[11px] text-zinc-400")}>{raw}</div>
+        <div className={cn("mt-1 rounded-control bg-black/20 px-2 py-1 font-mono text-[11px] text-zinc-400")}>{raw}</div>
       )}
     </div>
   );

@@ -58,6 +58,24 @@ impl SftpClient {
 
         Ok(Self { sftp, _ssh: handle, host_key })
     }
+
+    /// `read_dir`'s attributes come from an LSTAT-equivalent, so a symlink
+    /// entry's own `is_dir` always reads false (even when it points at a
+    /// directory) and never carries the link target. Both need one extra
+    /// round-trip per link: `metadata` (STAT, follows the link) for the real
+    /// is_dir so a folder symlink can be opened like any other folder, and
+    /// `read_link` for where it points. A broken link's extra STAT just
+    /// fails and `is_dir` is left as the (correct, for a broken link) false.
+    async fn fill_symlink_targets(&mut self, entries: &mut [DirEntry]) {
+        for entry in entries.iter_mut() {
+            if entry.is_symlink {
+                entry.symlink_target = self.sftp.read_link(&entry.path).await.ok();
+                if let Ok(target_attrs) = self.sftp.metadata(&entry.path).await {
+                    entry.is_dir = target_attrs.is_dir();
+                }
+            }
+        }
+    }
 }
 
 #[async_trait]
@@ -68,7 +86,7 @@ impl FileTransferClient for SftpClient {
             .read_dir(path)
             .await
             .map_err(|e| ProtocolError::Remote(e.to_string()))?;
-        Ok(entries
+        let mut out: Vec<DirEntry> = entries
             .filter_map(|e| {
                 let name = e.file_name();
                 if name == "." || name == ".." {
@@ -77,13 +95,19 @@ impl FileTransferClient for SftpClient {
                 let full = e.path();
                 Some(attrs_to_entry(name, full, &e.metadata()))
             })
-            .collect())
+            .collect();
+        self.fill_symlink_targets(&mut out).await;
+        Ok(out)
     }
 
     async fn stat(&mut self, path: &str) -> Result<DirEntry, ProtocolError> {
         let attrs = self.sftp.metadata(path).await.map_err(|e| ProtocolError::Remote(e.to_string()))?;
         let name = path.rsplit('/').next().unwrap_or(path).to_string();
-        Ok(attrs_to_entry(name, path.to_string(), &attrs))
+        let mut entry = attrs_to_entry(name, path.to_string(), &attrs);
+        if entry.is_symlink {
+            entry.symlink_target = self.sftp.read_link(path).await.ok();
+        }
+        Ok(entry)
     }
 
     async fn canonicalize(&mut self, path: &str) -> Result<String, ProtocolError> {
@@ -139,8 +163,11 @@ impl FileTransferClient for SftpClient {
         remote_path: &str,
         local_path: &Path,
         _mode: TransferMode,
+        resume_offset: u64,
         control: &mut TransferControl,
     ) -> Result<u64, ProtocolError> {
+        use tokio::io::AsyncSeekExt;
+
         let mut remote = self
             .sftp
             .open_with_flags(remote_path, OpenFlags::READ)
@@ -149,10 +176,25 @@ impl FileTransferClient for SftpClient {
         if let Some(parent) = local_path.parent() {
             tokio::fs::create_dir_all(parent).await.ok();
         }
-        let mut local = LocalFile::create(local_path).await?;
+        // A retried transfer continues the local file instead of recreating
+        // it - `create` would truncate the bytes already on disk from the
+        // interrupted attempt. `resume_offset` is only ever trusted by the
+        // caller once it has verified that many bytes are really there.
+        let mut local = if resume_offset > 0 {
+            tokio::fs::OpenOptions::new().write(true).open(local_path).await?
+        } else {
+            LocalFile::create(local_path).await?
+        };
+        if resume_offset > 0 {
+            local.seek(std::io::SeekFrom::Start(resume_offset)).await?;
+            remote
+                .seek(std::io::SeekFrom::Start(resume_offset))
+                .await
+                .map_err(|e| ProtocolError::Remote(e.to_string()))?;
+        }
 
         let mut buf = vec![0u8; CHUNK_SIZE];
-        let mut total: u64 = 0;
+        let mut total: u64 = resume_offset;
         loop {
             control.wait_if_paused().await?;
             let n = remote.read(&mut buf).await.map_err(|e| ProtocolError::Remote(e.to_string()))?;
@@ -173,20 +215,32 @@ impl FileTransferClient for SftpClient {
         local_path: &Path,
         remote_path: &str,
         _mode: TransferMode,
+        resume_offset: u64,
         control: &mut TransferControl,
     ) -> Result<u64, ProtocolError> {
+        use tokio::io::AsyncSeekExt;
+
         let mut local = LocalFile::open(local_path).await?;
+        let open_flags = if resume_offset > 0 {
+            OpenFlags::CREATE | OpenFlags::WRITE
+        } else {
+            OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE
+        };
         let mut remote = self
             .sftp
-            .open_with_flags(
-                remote_path,
-                OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE,
-            )
+            .open_with_flags(remote_path, open_flags)
             .await
             .map_err(|e| ProtocolError::Remote(e.to_string()))?;
+        if resume_offset > 0 {
+            local.seek(std::io::SeekFrom::Start(resume_offset)).await?;
+            remote
+                .seek(std::io::SeekFrom::Start(resume_offset))
+                .await
+                .map_err(|e| ProtocolError::Remote(e.to_string()))?;
+        }
 
         let mut buf = vec![0u8; CHUNK_SIZE];
-        let mut total: u64 = 0;
+        let mut total: u64 = resume_offset;
         loop {
             control.wait_if_paused().await?;
             let n = local.read(&mut buf).await?;
@@ -209,6 +263,10 @@ impl FileTransferClient for SftpClient {
 
     fn host_key(&self) -> Option<(&str, Option<bool>)> {
         Some((self.host_key.fingerprint.as_str(), self.host_key.matched_pinned))
+    }
+
+    async fn open_terminal(&mut self, cols: u32, rows: u32) -> Result<crate::protocol::TerminalSession, ProtocolError> {
+        ssh_session::open_terminal(&self._ssh, cols, rows).await
     }
 }
 

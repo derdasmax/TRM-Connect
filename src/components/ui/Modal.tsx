@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 
 interface ModalProps {
   open: boolean;
@@ -8,12 +8,17 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   width?: number;
+  /** Focuses this element instead of the first focusable one (the X button)
+   *  once the dialog opens - for a dialog whose default action shouldn't be
+   *  the one a stray Enter press would trigger, e.g. "Cancel" on a delete
+   *  confirmation. */
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ open, onClose, title, children, width = 480 }: ModalProps) {
+export function Modal({ open, onClose, title, children, width = 480, initialFocusRef }: ModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -50,8 +55,9 @@ export function Modal({ open, onClose, title, children, width = 480 }: ModalProp
   // never has to Tab in from wherever focus happened to be on the page.
   useEffect(() => {
     if (!open || !dialogRef.current) return;
-    const focusable = dialogRef.current.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-    requestAnimationFrame(() => focusable?.focus());
+    const target = initialFocusRef?.current ?? dialogRef.current.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    requestAnimationFrame(() => target?.focus());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   return (
@@ -72,26 +78,26 @@ export function Modal({ open, onClose, title, children, width = 480 }: ModalProp
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="flex max-h-[85vh] flex-col overflow-hidden rounded-xl border border-surface-border bg-surface-1 shadow-2xl"
+            className="glass-flyout rounded-dialog flex max-h-[85vh] flex-col overflow-hidden"
             style={{ width }}
             initial={{ opacity: 0, scale: 0.97, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 4 }}
-            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
           >
-            <div className="flex items-center justify-between border-b border-surface-border px-4 py-3">
-              <h2 id={titleId} className="text-sm font-medium text-zinc-100">
+            <div className="flex items-center justify-between px-6 pb-2 pt-6">
+              <h2 id={titleId} className="text-base font-semibold text-zinc-100">
                 {title}
               </h2>
               <button
                 onClick={onClose}
                 aria-label="Close"
-                className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-surface-2 hover:text-zinc-100"
+                className="rounded-control p-1.5 text-zinc-400 transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
               >
                 <X size={16} />
               </button>
             </div>
-            <div className="overflow-y-auto px-4 py-4">{children}</div>
+            <div className="overflow-y-auto px-6 pb-6 pt-2">{children}</div>
           </motion.div>
         </motion.div>
       )}

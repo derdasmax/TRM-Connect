@@ -1,11 +1,13 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes, formatDate, permissionsToString } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { isTypingTarget } from "../../lib/dom";
 import { iconForEntry } from "../../lib/fileIcons";
 import type { DirEntry } from "../../lib/types";
 import type { PaneController } from "../../hooks/usePane";
+import { useFileDragStore } from "../../store/useFileDragStore";
 
 const ROW_HEIGHT = 30;
 /** Distance from the top/bottom edge, in px, at which auto-scroll kicks in during a drag. */
@@ -57,6 +59,7 @@ export function FileList({
   showPermissions,
   dropHighlight,
 }: FileListProps) {
+  const { t } = useTranslation();
   const parentRef = useRef<HTMLDivElement>(null);
   // Whether this pane is the one keyboard shortcuts (Delete, Space, arrow
   // navigation) should act on - true while the mouse hovers it *or* it holds
@@ -78,6 +81,20 @@ export function FileList({
   const dragRef = useRef<DragState | null>(null);
   const rafRef = useRef<number | null>(null);
   const movedRef = useRef(false);
+
+  // Pointer-based (not HTML5 draggable) drag of the current selection onto the
+  // opposite pane, for a transfer - HTML5 drag events never fire while Tauri's
+  // `dragDropEnabled` is on, since that setting disables the webview's native
+  // HTML5 DnD API in favor of real OS file drops.
+  const itemDragRef = useRef<{
+    startRawX: number;
+    startRawY: number;
+    moved: boolean;
+    paths: string[];
+    name: string;
+    count: number;
+    totalSize: number;
+  } | null>(null);
 
   const applyDragSelection = useCallback(
     (curContentY: number) => {
@@ -201,18 +218,41 @@ export function FileList({
   useEffect(() => {
     function onMouseMove(e: MouseEvent) {
       const drag = dragRef.current;
-      if (!drag) return;
-      if (!movedRef.current) {
-        const dx = e.clientX - drag.startRawX;
-        const dy = e.clientY - drag.startRawY;
-        if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
-        movedRef.current = true;
+      if (drag) {
+        if (!movedRef.current) {
+          const dx = e.clientX - drag.startRawX;
+          const dy = e.clientY - drag.startRawY;
+          if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+          movedRef.current = true;
+        }
+        drag.lastClientX = e.clientX;
+        drag.lastClientY = e.clientY;
+        return;
       }
-      drag.lastClientX = e.clientX;
-      drag.lastClientY = e.clientY;
+
+      const itemDrag = itemDragRef.current;
+      if (!itemDrag) return;
+      if (!itemDrag.moved) {
+        const dx = e.clientX - itemDrag.startRawX;
+        const dy = e.clientY - itemDrag.startRawY;
+        if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+        itemDrag.moved = true;
+        useFileDragStore.getState().begin({
+          source: pane.kind,
+          paths: itemDrag.paths,
+          name: itemDrag.name,
+          count: itemDrag.count,
+          totalSize: itemDrag.totalSize,
+          x: e.clientX,
+          y: e.clientY,
+        });
+      } else {
+        useFileDragStore.getState().move(e.clientX, e.clientY, useFileDragStore.getState().drag?.armed ?? false);
+      }
     }
     function onMouseUp() {
       stopDrag();
+      itemDragRef.current = null;
     }
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", onMouseUp);
@@ -220,7 +260,31 @@ export function FileList({
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
     };
-  }, [stopDrag]);
+  }, [stopDrag, pane.kind]);
+
+  const beginItemDrag = useCallback(
+    (e: ReactMouseEvent, entry: DirEntry) => {
+      if (e.button !== 0) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (!pane.selection.has(entry.path)) {
+        pane.toggleSelect(entry.path, false);
+        lastClickedRef.current = entry.path;
+      }
+      const selected = pane.selection.has(entry.path) ? pane.selection : new Set([entry.path]);
+      const dragEntries = pane.entries.filter((en) => selected.has(en.path) && !en.is_dir);
+      if (dragEntries.length === 0) return;
+      itemDragRef.current = {
+        startRawX: e.clientX,
+        startRawY: e.clientY,
+        moved: false,
+        paths: dragEntries.map((en) => en.path),
+        name: dragEntries.length === 1 ? dragEntries[0].name : t("fileList.filesCount", { count: dragEntries.length }),
+        count: dragEntries.length,
+        totalSize: dragEntries.reduce((sum, en) => sum + en.size, 0),
+      };
+    },
+    [pane, t],
+  );
 
   const beginDrag = useCallback(
     (e: ReactMouseEvent) => {
@@ -275,7 +339,7 @@ export function FileList({
       {pane.loading && pane.entries.length === 0 && (
         <div className="space-y-1 p-2">
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="h-[26px] animate-pulse rounded bg-surface-2/60" style={{ opacity: 1 - i * 0.06 }} />
+            <div key={i} className="h-[26px] animate-pulse rounded-control bg-surface-2/60" style={{ opacity: 1 - i * 0.06 }} />
           ))}
         </div>
       )}
@@ -291,6 +355,7 @@ export function FileList({
           const entry = pane.entries[row.index];
           const { Icon, colorClass } = iconForEntry(entry);
           const selected = pane.selection.has(entry.path);
+          const justArrived = pane.recentlyAddedPaths.has(entry.path);
           return (
             <div
               key={entry.path}
@@ -306,9 +371,11 @@ export function FileList({
               role="option"
               aria-selected={selected}
               className={cn(
-                "group flex select-none items-center gap-2 rounded-md px-2 text-[13px] text-zinc-300",
+                "group flex select-none items-center gap-2 rounded-control px-2 text-[13px] text-zinc-300 transition-colors duration-500",
                 selected ? "bg-accent-600/25 text-zinc-100" : "hover:bg-surface-2",
+                justArrived && !selected && "bg-emerald-500/15",
               )}
+              onMouseDown={(e) => beginItemDrag(e, entry)}
               onClick={(e) => {
                 if (e.shiftKey && lastClickedRef.current) pane.selectRange(lastClickedRef.current, entry.path);
                 else pane.toggleSelect(entry.path, e.metaKey || e.ctrlKey);
@@ -322,6 +389,7 @@ export function FileList({
                 if (!pane.selection.has(entry.path)) pane.toggleSelect(entry.path, false);
                 onContextMenu(entry, e.clientX, e.clientY);
               }}
+              title={entry.is_symlink && entry.symlink_target ? `${entry.name} → ${entry.symlink_target}` : undefined}
             >
               <Icon size={15} className={cn("shrink-0 transition-transform group-hover:scale-110", colorClass)} />
               <span className="min-w-0 flex-1 truncate">{entry.name}</span>
@@ -340,7 +408,7 @@ export function FileList({
 
         {marqueeRect && movedRef.current && (
           <div
-            className="pointer-events-none absolute z-10 rounded-[3px] border border-accent-400 bg-accent-500/15 shadow-[0_0_0_1px_rgba(139,92,246,0.15)] transition-[opacity] duration-75"
+            className="pointer-events-none absolute z-10 rounded-control border border-accent-400 bg-accent-500/15 shadow-[0_0_0_1px_rgba(139,92,246,0.15)] transition-[opacity] duration-75"
             style={{
               top: marqueeRect.top,
               left: marqueeRect.left,
@@ -352,7 +420,7 @@ export function FileList({
       </div>
 
       {marqueeRect && movedRef.current && pane.selection.size > 0 && (
-        <div className="pointer-events-none absolute bottom-2 left-1/2 z-20 w-fit -translate-x-1/2 rounded-full border border-surface-border bg-surface-2/95 px-3 py-1 text-[11px] font-medium text-zinc-200 shadow-lg backdrop-blur">
+        <div className="pointer-events-none absolute bottom-2 left-1/2 z-20 w-fit -translate-x-1/2 rounded-pill border border-surface-border bg-surface-2/95 px-3 py-1 text-[11px] font-medium text-zinc-200 shadow-lg backdrop-blur">
           {pane.selection.size} ausgewählt · {formatBytes(selectionSize)}
         </div>
       )}

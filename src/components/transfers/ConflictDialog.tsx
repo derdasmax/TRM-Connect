@@ -33,7 +33,7 @@ export function ConflictDialog({ conflict, remainingCount, onResolve }: Conflict
         )}
       </p>
 
-      <div className="grid grid-cols-2 gap-2 rounded-lg border border-surface-border bg-surface-2/50 p-3 text-[12px]">
+      <div className="grid grid-cols-2 gap-2 rounded-card border border-surface-border bg-surface-2/50 p-3 text-[12px]">
         <div>
           <div className="mb-1 flex items-center gap-1 font-medium text-zinc-400">
             <Upload size={11} /> Source

@@ -67,7 +67,7 @@ export function TransferHistoryModal({ open, onClose }: TransferHistoryModalProp
             key={f}
             onClick={() => setStatusFilter(f)}
             className={cn(
-              "rounded-full px-2.5 py-1 text-[11px] uppercase tracking-wide transition-colors",
+              "rounded-pill px-2.5 py-1 text-[11px] uppercase tracking-wide transition-colors",
               statusFilter === f ? "bg-accent-600/25 text-accent-300" : "text-zinc-500 hover:bg-surface-2",
             )}
           >
@@ -76,7 +76,7 @@ export function TransferHistoryModal({ open, onClose }: TransferHistoryModalProp
         ))}
       </div>
 
-      <div className="max-h-[50vh] overflow-y-auto rounded-md border border-surface-border">
+      <div className="max-h-[50vh] overflow-y-auto rounded-card border border-surface-border">
         {filtered.length === 0 ? (
           <div className="flex h-32 items-center justify-center text-sm text-zinc-500">
             {entries.length === 0 ? "No transfers yet" : "No matching transfers"}

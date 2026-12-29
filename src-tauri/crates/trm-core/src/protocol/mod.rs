@@ -84,6 +84,27 @@ impl TransferControl {
 
 pub const CHUNK_SIZE: usize = 256 * 1024;
 
+/// A message sent into an open [`TerminalSession`]'s `input_tx`.
+pub enum TerminalInput {
+    /// Raw bytes to write to the shell - keystrokes, pasted text, or a
+    /// command string the app layer injects (e.g. `cd <dir>\n` for "Open
+    /// terminal here").
+    Data(Vec<u8>),
+    /// The local terminal widget resized; forwarded so the remote shell's
+    /// `$COLUMNS`/`$LINES` and any full-screen program (vim, htop...) redraw
+    /// correctly.
+    Resize { cols: u32, rows: u32 },
+}
+
+/// An open interactive shell, bridged to plain byte channels so the Tauri
+/// command layer never needs to touch protocol-specific types (`russh`'s
+/// `Channel`, in particular). Dropping `input_tx` ends the remote shell and
+/// the bridging task behind it; `output_rx` then closes right after.
+pub struct TerminalSession {
+    pub input_tx: UnboundedSender<TerminalInput>,
+    pub output_rx: tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>,
+}
+
 #[async_trait]
 pub trait FileTransferClient: Send {
     async fn list_dir(&mut self, path: &str) -> Result<Vec<DirEntry>, ProtocolError>;
@@ -107,11 +128,36 @@ pub trait FileTransferClient: Send {
     /// `Err(Unsupported)` on protocols without a permissions model (FTP/FTPS).
     async fn chmod(&mut self, path: &str, mode: u32) -> Result<(), ProtocolError>;
 
+    /// Applies the same `mode` to `path` and, if it's a directory, to
+    /// everything inside it. The default walks via `list_dir`/`chmod`, so
+    /// every protocol with a real `chmod` gets this for free; FTP's
+    /// `Unsupported` error from the first call just propagates.
+    async fn chmod_recursive(&mut self, path: &str, mode: u32) -> Result<(), ProtocolError> {
+        self.chmod(path, mode).await?;
+        let entries = self.list_dir(path).await?;
+        for entry in entries {
+            if entry.is_dir {
+                self.chmod_recursive(&entry.path, mode).await?;
+            } else {
+                self.chmod(&entry.path, mode).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `resume_offset` is 0 for a normal transfer. A nonzero value means
+    /// the caller has already verified that many bytes of this exact file
+    /// exist at the destination (from an earlier, interrupted attempt) and
+    /// the implementation should continue from there instead of starting
+    /// over - SFTP seeks both ends, FTP primes it via `REST`. SCP's
+    /// `scp`-command protocol has no such primitive and always restarts.
+    /// The returned total is the whole file's size, resumed bytes included.
     async fn download(
         &mut self,
         remote_path: &str,
         local_path: &Path,
         mode: TransferMode,
+        resume_offset: u64,
         control: &mut TransferControl,
     ) -> Result<u64, ProtocolError>;
 
@@ -120,6 +166,7 @@ pub trait FileTransferClient: Send {
         local_path: &Path,
         remote_path: &str,
         mode: TransferMode,
+        resume_offset: u64,
         control: &mut TransferControl,
     ) -> Result<u64, ProtocolError>;
 
@@ -139,6 +186,14 @@ pub trait FileTransferClient: Send {
     /// FTP/FTPS has no equivalent concept and keeps the default `None`.
     fn host_key(&self) -> Option<(&str, Option<bool>)> {
         None
+    }
+
+    /// Opens an interactive shell on the same connection (same session,
+    /// same credentials) for the SSH terminal tab. Only SFTP and SCP ride
+    /// an SSH connection with a shell to open; FTP/FTPS keep the default
+    /// `Unsupported` error.
+    async fn open_terminal(&mut self, _cols: u32, _rows: u32) -> Result<TerminalSession, ProtocolError> {
+        Err(ProtocolError::Unsupported("interactive terminal"))
     }
 }
 

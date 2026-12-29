@@ -198,7 +198,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          cp src-tauri/target/release/app.exe TRM-Connect-v2-full.exe
+          cp src-tauri/target/release/TRM-Connect.exe TRM-Connect-v2-full.exe
           node scripts/build-update-v2-manifest.mjs \
             --channel stable \
             --url "https://github.com/derdasmax/TRM-Connect/releases/download/v${{ steps.channel.outputs.version }}/TRM-Connect-v2-full.exe" \
@@ -248,7 +248,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          cp src-tauri/target/release/app.exe TRM-Connect-v2-full-beta.exe
+          cp src-tauri/target/release/TRM-Connect.exe TRM-Connect-v2-full-beta.exe
           node scripts/build-update-v2-manifest.mjs \
             --channel beta \
             --url "https://github.com/derdasmax/TRM-Connect/releases/download/latest-beta/TRM-Connect-v2-full-beta.exe" \
